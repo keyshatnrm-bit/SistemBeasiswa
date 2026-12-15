@@ -7,25 +7,18 @@
 <link rel="stylesheet" href="{{url_for('static',filename='site.css')}}">
 <script defer src="{{url_for('static',filename='site.js')}}"></script>
 </head>
-<body>
+<body class="{% if g.user %}app-body{% endif %}">
 {% macro nav(endpoint, label, prefix=none) -%}
 {% set ep = request.endpoint or '' %}<a href="{{ url_for(endpoint) }}"{% if ep == endpoint or (prefix and ep.startswith(prefix)) %} aria-current="page"{% endif %}>{{ label }}</a>
 {%- endmacro %}
 <a href="#main" class="visually-hidden-focusable">Langsung ke isi</a>
 <header class="site"><nav class="container bar" aria-label="Navigasi utama">
   <a class="brand" href="{{url_for('web.index')}}"><span class="mark" aria-hidden="true">R</span><span>Ruang Beasiswa<small>SPK Weighted Product + prediksi</small></span></a>
-  <div class="links">
+  {% if g.user %}<button class="shell-toggle" type="button" aria-controls="app-sidebar" aria-expanded="false" data-sidebar-toggle>Menu</button>{% endif %}
+  <div class="links {% if g.user %}desktop-links{% endif %}">
     {% if g.user %}
-      {{ nav('web.dashboard', 'Dasbor') }}
-      {% set full = config.ACCOUNT_ROUTES|default(false) %}
-      {% if full and g.user.role in ('admin','penilai') %}{{ nav('manage.index', 'Kelola data', 'manage.') }}{% endif %}
-      {% if g.user.role in ('penilai','pimpinan') %}{{ nav('web.wp', 'Hasil WP') }}{% endif %}
-      {% if full and g.user.role == 'pimpinan' and applicant_review_enabled() %}{{ nav('manage.applicant_status', 'Status administrasi') }}{% endif %}
-      {% if full and g.user.role in ('admin','pimpinan') %}{{ nav('web.evaluation', 'Evaluasi model') }}{% endif %}
-      {{ nav('web.prediction', 'Cek prediksi') }}
-      {% if full %}{{ nav('accounts.profile', 'Pengaturan akun') }}{% endif %}
-      <span class="who">{% if g.user.username %}<strong>{{ g.user.username }}</strong> · {% endif %}{{ g.user.role|capitalize }}
-        <form method="post" action="{{url_for('web.logout')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="navbtn">Keluar</button></form></span>
+      <span class="who who-top"><strong>{{ g.user.username }}</strong><small>{{ g.user.role|capitalize }}</small></span>
+      <form method="post" action="{{url_for('web.logout')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="navbtn">Keluar</button></form>
     {% else %}
       {{ nav('web.index', 'Beranda') }}
       {{ nav('web.prediction', 'Cek prediksi') }}
@@ -33,7 +26,22 @@
     {% endif %}
   </div>
 </nav></header>
-<main id="main" class="container py-4">
+{% if g.user %}
+<aside id="app-sidebar" class="app-sidebar" aria-label="Navigasi ruang kerja">
+  <p class="sidebar-label">Ruang kerja</p>
+  {{ nav('web.dashboard', 'Dasbor') }}
+  {% set full = config.ACCOUNT_ROUTES|default(false) %}
+  {% if full and g.user.role in ('admin','penilai') %}{{ nav('manage.index', 'Kelola data', 'manage.') }}{% endif %}
+  {% if g.user.role in ('penilai','pimpinan') %}{{ nav('web.wp', 'Hasil Weighted Product') }}{% endif %}
+  {% if full and g.user.role == 'pimpinan' and applicant_review_enabled() %}{{ nav('manage.applicant_status', 'Verifikasi administrasi') }}{% endif %}
+  {% if full and g.user.role in ('admin','pimpinan') %}{{ nav('web.evaluation', 'Evaluasi model') }}{% endif %}
+  <p class="sidebar-label sidebar-label-spaced">Layanan</p>
+  {{ nav('web.prediction', 'Cek prediksi') }}
+  {% if full %}{{ nav('accounts.profile', 'Pengaturan akun') }}{% endif %}
+  <form class="sidebar-logout" method="post" action="{{url_for('web.logout')}}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="navbtn" type="submit">Keluar dari sistem</button></form>
+</aside>
+{% endif %}
+<main id="main" class="container py-4 {% if g.user %}app-main{% endif %}">
 {% include '_desktop_mode.html' %}
 {% if config.OPTION_B_DRAFT %}<p class="alert alert-info">Opsi B: draft enam kriteria. Belum disahkan untuk penelitian atau penetapan penerima.</p>{% endif %}
 {% for category,message in get_flashed_messages(with_categories=true) %}<div class="alert {{ 'alert-success' if category == 'success' else 'alert-info' }}" role="status">{{message}}</div>{% endfor %}

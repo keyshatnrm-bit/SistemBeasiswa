@@ -7,8 +7,8 @@
 {% if config.RESEARCH_DESKTOP %}<p class="alert alert-info">Snapshot penelitian hanya dibaca. Latihan CRUD tersedia di RUN_DEMO.bat.</p>{% endif %}
 {% if rows %}
 {% set ns = namespace(total=0) %}{% if key == 'criteria' %}{% for id, cells in rows %}{% set ns.total = ns.total + (cells[2] or 0) %}{% endfor %}{% endif %}
-<section class="panel">
-<div class="toolbar"><label class="visually-hidden" for="cari-baris">Cari</label><input id="cari-baris" class="form-control form-control-sm" type="search" placeholder="Cari di tabel" data-filter="#tabel-data"><span class="count" data-count-for="#tabel-data">{{ rows|length }} baris</span></div>
+<section class="panel table-panel">
+<div class="toolbar"><span class="section-kicker">Data tersimpan</span><label class="visually-hidden" for="cari-baris">Cari</label><input id="cari-baris" class="form-control form-control-sm" type="search" placeholder="Cari di tabel" data-filter="#tabel-data"><span class="count" data-count-for="#tabel-data">{{ rows|length }} baris</span></div>
 <div class="table-responsive{% if rows|length > 15 %} scroll-box{% endif %}"><table class="table align-middle table-sticky" id="tabel-data">
   <thead><tr>{% for column in resource.columns %}<th scope="col"{% if column in ('Bobot', 'Skor', 'Skor saat ini') %} class="num"{% endif %}>{{ column }}</th>{% endfor %}{% if key == 'criteria' %}<th scope="col" class="num">w / Σw</th>{% endif %}{% if not config.RESEARCH_DESKTOP %}<th scope="col">Tindakan</th>{% endif %}</tr></thead>
   <tbody>{% for id, cells in rows %}<tr>
@@ -27,6 +27,6 @@
 {% if key == 'criteria' %}<p class="small-note mt-2 mb-0">w / Σw adalah bobot ternormalisasi. Saat WP, eksponen kriteria cost diberi tanda negatif.</p>{% endif %}
 </section>
 {% else %}
-<p role="status" class="panel">Belum ada data.{% if not config.RESEARCH_DESKTOP %} Gunakan tombol tambah di atas untuk membuat entri pertama.{% endif %}</p>
+<section class="empty-state" role="status"><strong>Belum ada data</strong><p>{% if not config.RESEARCH_DESKTOP %}Gunakan tombol tambah di atas untuk membuat entri pertama.{% else %}Snapshot penelitian ini tidak memuat data pada bagian tersebut.{% endif %}</p></section>
 {% endif %}
 {% endblock %}

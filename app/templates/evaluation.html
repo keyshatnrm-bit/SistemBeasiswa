@@ -21,7 +21,7 @@
 </dl></section>
 </div>
 
-<section class="panel mb-3"><h2>Ringkasan perbandingan</h2>
+<section class="panel mb-3 evaluation-summary"><div class="section-kicker">Ringkasan performa</div><h2>Perbandingan model dan split</h2>
 <div class="table-responsive"><table class="table"><thead><tr><th>Split</th><th>Model</th><th class="num">Akurasi</th><th class="num">Precision makro</th><th class="num">Recall makro</th><th class="num">F1 makro</th></tr></thead><tbody>
 {% for s in report.splits %}{% set best = s.models.values()|map(attribute='accuracy')|max %}{% for name,m in s.models.items() %}<tr><td>{{(100-100*s.test_size)|round|int}}:{{(100*s.test_size)|round|int}}</td><th scope="row">{{ name }}{% if m.accuracy == best %} <span class="badge-rb badge-ok">tertinggi</span>{% endif %}</th><td class="num">{{'%.2f'|format(100*m.accuracy)}}%</td>
 {% set pcs = m.per_class.values()|list %}{% for k in ('precision','recall','f1') %}<td class="num">{{ '%.3f'|format((pcs|sum(attribute=k)) / (pcs|length)) if pcs else '—' }}</td>{% endfor %}</tr>{% endfor %}{% endfor %}

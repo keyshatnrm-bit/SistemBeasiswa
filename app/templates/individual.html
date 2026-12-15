@@ -4,7 +4,7 @@
 <div class="page-head"><div><p class="eyebrow">LABORATORIUM WP</p><h1>Eksperimen individual</h1>
 <p>Gunakan empat digit terakhir NIM untuk menghitung bobot sendiri. Hasil ini terpisah dari peringkat dan model kelompok.</p></div></div>
 <div class="row g-3">
-<section class="col-md-6"><div class="panel h-100"><h2>Eksperimen baru</h2>
+<section class="col-md-6"><div class="panel h-100 form-panel"><span class="section-kicker">Konfigurasi penelitian</span><h2>Eksperimen baru</h2>
 <form method="post" action="{{ url_for('.index') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
 <label for="digits">Empat digit terakhir NIM</label>
 <input id="digits" class="form-control" type="text" name="digits" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="off" aria-describedby="digit-help">
@@ -15,6 +15,6 @@
 <section class="col-md-6"><div class="panel h-100"><h2>Riwayat akun</h2>
 <p>Semua orang yang memakai akun bersama dapat melihat dan mengunduh hasil akun tersebut. Gunakan akun terpisah untuk riwayat pribadi.</p>
 {% if history %}<ol>{% for id, time in history %}<li><a href="{{ url_for('.result', ident=id) }}">Hasil {{ loop.revindex }} · {{ time[:19]|replace('T', ' ') }} UTC</a></li>{% endfor %}</ol>
-{% else %}<p>Belum ada hasil untuk akun ini.</p>{% endif %}
+{% else %}<div class="empty-state"><strong>Belum ada hasil</strong><p>Jalankan eksperimen untuk membuat arsip pada akun ini.</p></div>{% endif %}
 <p class="small">Setelah kata sandi direset atau aplikasi dimulai ulang, masuk kembali dengan akun yang sama untuk membuka riwayat. Akun baru tidak mewarisi hasil akun yang dihapus, meskipun namanya sama.</p></div></section>
 </div>{% endblock %}

@@ -1,12 +1,12 @@
 {% extends 'base.html' %}
 {% block title %}Status administrasi{% endblock %}
 {% block content %}
-<h1>Status administrasi</h1>
-<p>Status pemeriksaan berkas terpisah dari label WP dan keputusan penerima.</p>
+<div class="page-head"><div><p class="eyebrow">VERIFIKASI / ADMINISTRASI</p><h1>Status administrasi</h1>
+<p class="lead-text">Status pemeriksaan berkas terpisah dari label WP dan keputusan penerima.</p></div></div>
 {% if rows %}
-<div class="table-responsive"><table class="table">
+<section class="panel table-panel"><div class="toolbar"><span class="section-kicker">Daftar alternatif</span><span class="count">{{ rows|length }} baris</span></div><div class="table-responsive"><table class="table">
   <thead><tr><th scope="col">Kode pseudonim</th><th scope="col">Status administrasi</th></tr></thead>
   <tbody>{% for code, status in rows %}<tr><th scope="row">{{ code }}</th><td>{{ status }}</td></tr>{% endfor %}</tbody>
-</table></div>
-{% else %}<p>Belum ada alternatif.</p>{% endif %}
+</table></div></section>
+{% else %}<section class="empty-state" role="status"><strong>Belum ada alternatif</strong><p>Data mahasiswa belum tersedia untuk diperiksa.</p><a href="{{ url_for('manage.index') }}">Buka pengelolaan data</a></section>{% endif %}
 {% endblock %}

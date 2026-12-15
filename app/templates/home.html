@@ -1,19 +1,18 @@
 {% extends 'base.html' %}{% block content %}
-<section class="hero">
+<section class="hero landing-hero">
   <div>
-    <div class="eyebrow">LAB SISTEM INFORMASI / BEASISWA</div>
-    <h1>Pahami penilaian<br>sebelum mendaftar.</h1>
-    <p>Kenali kriteria penelitian dan periksa prediksi dari nilai Anda. Tidak diperlukan nama, nomor mahasiswa, atau bobot.</p>
-    <div class="hero-actions"><a class="btn btn-primary btn-lg" href="{{url_for('web.prediction')}}">Buka mode prediksi</a>
-    {% if not g.user %}<a class="btn btn-ghost btn-lg" href="{{url_for('web.login')}}">Masuk petugas</a>{% else %}<a class="btn btn-ghost btn-lg" href="{{url_for('web.dashboard')}}">Ke dasbor</a>{% endif %}</div>
+    <div class="eyebrow">RUANG BEASISWA / SISTEM PENDUKUNG KEPUTUSAN</div>
+    <h1>Periksa cara penilaian beasiswa secara terukur.</h1>
+    <p>Sistem ini mendokumentasikan kriteria, perhitungan Weighted Product, dan prediksi model. Gunakan hasilnya sebagai informasi, bukan keputusan penerimaan resmi.</p>
+    <div class="hero-actions"><a class="btn btn-primary btn-lg" href="{{url_for('web.prediction')}}">Cek prediksi</a>
+    {% if not g.user %}<a class="btn btn-ghost btn-lg" href="{{url_for('web.login')}}">Masuk petugas</a>{% else %}<a class="btn btn-ghost btn-lg" href="{{url_for('web.dashboard')}}">Buka dasbor</a>{% endif %}</div>
   </div>
-  <ol class="flow" aria-label="Alur sistem">
-    <li><strong>Admin menetapkan kriteria</strong>Kriteria, bobot, jenis benefit/cost, dan skala konversi 1–5.</li>
-    <li><strong>Penilai mengisi alternatif</strong>Nilai mentah per kriteria, dengan ID pseudonim.</li>
-    <li><strong>WP menghitung vektor S dan V</strong>Hasil peringkat diberi label layak / tidak layak.</li>
-    <li><strong>Model belajar dari label WP</strong>Dua model dibandingkan pada split 70:30 dan 80:20.</li>
-    <li><strong>Mahasiswa cek prediksi</strong>Cukup isi nilai kriteria, tanpa bobot.</li>
-  </ol>
+  <div class="landing-index"><p class="eyebrow">Alur seleksi</p><ol class="flow" aria-label="Alur sistem">
+    <li><strong>Kriteria ditetapkan</strong>Bobot, jenis benefit/cost, dan skala konversi disiapkan.</li>
+    <li><strong>Data dinilai</strong>Nilai alternatif disimpan dengan ID pseudonim.</li>
+    <li><strong>WP menghasilkan peringkat</strong>Vektor S dan V membentuk label kelayakan.</li>
+    <li><strong>Model dievaluasi</strong>Decision Tree dan MLP dibandingkan pada data uji.</li>
+  </ol></div>
 </section>
 
 <div class="split mt-3">
@@ -32,7 +31,8 @@
     </dl>
   </section>
 </div>
-<section class="panel mt-3"><p class="eyebrow">03 / SUMBER</p><h2>Informasi beasiswa</h2>
+<section class="panel mt-3 landing-disclaimer"><p class="eyebrow">03 / CATATAN PENGGUNAAN</p><h2>Informasi untuk membaca hasil</h2>
   <p>GenBI digunakan sebagai referensi penelitian. Jadwal, berkas resmi, dan keputusan penerimaan tetap mengikuti pengumuman penyelenggara serta fakultas.</p>
+  {% if config.OPTION_B_DRAFT %}<p class="small-note mb-0">Mode aktif memakai draft Opsi B dengan enam kriteria. Konfigurasi ini belum disahkan sebagai hasil penelitian final.</p>{% endif %}
 </section>
 {% endblock %}

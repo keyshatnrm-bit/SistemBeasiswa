@@ -5,7 +5,10 @@
 <div class="page-head"><div><p class="eyebrow">RUANG KERJA / {{ g.user.role|upper }}</p><h1>Dasbor seleksi</h1>
   <p class="muted">{% if g.user.role == 'admin' %}Atur akun, kriteria, bobot, dan skala sebelum penilaian dimulai.{% elif g.user.role == 'penilai' %}Lengkapi nilai alternatif, lalu hitung dan simpan peringkat WP.{% else %}Tinjau peringkat tersimpan, unduh laporan, dan baca evaluasi model.{% endif %}</p></div></div>
 
-<div class="metrics">{% for name,n in counts %}<div class="panel"><span>{{ name }}</span><strong>{{ n }}</strong></div>{% endfor %}</div>
+<section class="dashboard-overview">
+  <div class="overview-title"><span class="section-kicker">Ringkasan operasional</span><h2>Status saat ini</h2></div>
+  <div class="metrics">{% for name,n in counts %}<div class="metric-row"><span>{{ name }}</span><strong>{{ n }}</strong></div>{% endfor %}</div>
+</section>
 
 <div class="split mt-3">
   <section class="panel"><h2>Kelengkapan data</h2>

@@ -20,10 +20,11 @@
 {% endmacro %}
 {% block content %}
 <nav aria-label="Lokasi" class="crumb"><a href="{{ url_for('manage.index') }}">Pengelolaan data</a> / <a href="{{ url_for('manage.' ~ key) }}">{{ resource.label }}</a> / {{ verb }}</nav>
-<h1>{{ verb }} {{ resource.label|lower }}</h1>
-<p class="lead-text">{{ resource.help }}</p>
+<div class="page-head form-page-head"><div><h1>{{ verb }} {{ resource.label|lower }}</h1>
+<p class="lead-text">{{ resource.help }}</p></div><a class="btn btn-outline-secondary" href="{{ url_for('manage.' ~ key) }}">Kembali ke daftar</a></div>
 {% if error %}<p class="alert alert-danger" role="alert">{{ error }}</p>{% endif %}
-<form method="post" class="panel narrow-left">
+<form method="post" class="panel narrow-left form-panel">
+  <div class="form-section-heading"><span class="section-kicker">Data utama</span><p class="small-note">Isi nilai sesuai konfigurasi aktif. Kolom bertanda wajib harus diisi.</p></div>
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if key == 'students' %}
     {{ field('code', 'Kode alternatif anonim', 64) }}

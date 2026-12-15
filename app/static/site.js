@@ -9,6 +9,13 @@ window.addEventListener('pageshow', () => document.querySelectorAll('form[data-s
 // Print buttons (laporan WP / evaluasi).
 document.querySelectorAll('[data-print]').forEach((btn) => btn.addEventListener('click', () => window.print()));
 
+// Mobile app navigation.
+document.querySelectorAll('[data-sidebar-toggle]').forEach((btn) => btn.addEventListener('click', () => {
+  const sidebar = document.getElementById(btn.getAttribute('aria-controls'));
+  const open = sidebar.classList.toggle('is-open');
+  btn.setAttribute('aria-expanded', String(open));
+}));
+
 // Table controls operate on the rows rendered by the server.
 document.querySelectorAll('[data-filter]').forEach((search) => {
   const selector = search.dataset.filter;
