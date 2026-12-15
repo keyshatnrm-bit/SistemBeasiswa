@@ -1,0 +1,23 @@
+# Linux CPython 3.13 runtime for Railway; versions mirror verified project lock.
+blinker==1.9.0
+click==8.5.1
+Flask==3.1.3
+Flask-SQLAlchemy==3.1.1
+greenlet==3.5.6
+itsdangerous==2.2.0
+Jinja2==3.1.6
+joblib==1.6.0
+MarkupSafe==3.0.4
+numpy==2.5.5
+openpyxl==3.1.5
+packaging==26.4
+pandas==2.3.3
+PyMySQL==1.2.4
+python-dateutil==4.0.0
+scikit-learn==1.8.0
+scipy==1.18.1
+SQLAlchemy==2.0.59
+threadpoolctl==3.8.0
+typing_extensions==4.16.0
+Werkzeug==3.1.9
+gunicorn==23.0.0

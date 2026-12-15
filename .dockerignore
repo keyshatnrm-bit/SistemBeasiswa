@@ -1,0 +1,12 @@
+.git
+.env
+.env.*
+__pycache__
+.pytest_cache
+*.pyc
+*.sqlite3
+/data
+research-private
+*.joblib
+instance
+node_modules
