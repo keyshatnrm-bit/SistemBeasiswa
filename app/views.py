@@ -46,7 +46,7 @@ def login():
     from .security import DESKTOP_INITIAL, MAX_PASSWORD, account_allowed_here, local_account_mode
     offer_setup = ('accounts' in current_app.blueprints and local_account_mode() and not has_admin())
     if request.method == 'POST':
-        budget = current_app.extensions['local_login_budget'] if current_app.config.get('LOCAL_ACCOUNT_MODE') is True else None
+        budget = current_app.extensions['local_login_budget']
         ticket = None
         if budget is not None:
             ticket, retry = budget.reserve()

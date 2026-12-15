@@ -1,52 +1,90 @@
-"""Idempotent Railway bootstrap: schema, synthetic demo fixture, accounts, and ML bundle."""
+"""Idempotent Railway bootstrap using synthetic data only."""
+import hashlib
+import json
 import os
 import random
-from pathlib import Path
+import platform
+from statistics import median
+from importlib.metadata import version
 
-from ml.engine import train
+from ml.engine import rank, train
 from ml.option_b import CATEGORY_SCORES, FEATURES
 from app.accounts import account_write, add_account
-from app.intake import REVIEW
-from app.modelio import active_bundle, publish
-from app.store import Criterion, Student, Assessment, User, db, _Seed, spec
+from app.intake import REVIEW, ranking_matrix
+from app.store import (Assessment, Criterion, Student, User, _Seed, db, freeze_run,
+                       run_model, signature, spec)
 
+MARKER = 'railway-synthetic-demo-v1'
 BANNER = 'DEMO AKADEMIK — DATA SINTETIS, BUKAN KEPUTUSAN PENERIMAAN RESMI.'
+
+
+def technical_rows():
+    rng = random.Random(17)
+    categories = [tuple(CATEGORY_SCORES[code]) for code in FEATURES]
+    rows = {f'QA{i:03d}': tuple(rng.choice(values) for values in categories) for i in range(64)}
+    rows['QA000'] = (*rows['QA000'][:-1], categories[-1][0])
+    rows['QA001'] = (*rows['QA000'][:-1], categories[-1][-1])
+    return rows
+
 
 def initialize(app, data):
     with app.app_context():
-        from sqlalchemy import inspect
         from app.relational import initialize as init_schema
         init_schema(option_b=True)
         REVIEW.create(db.engine, checkfirst=True)
-        seed_accounts()
-        if Student.query.count() == 0:
+        if db.session.get(_Seed, MARKER) is None:
+            seed_accounts()
             seed_demo()
-        if active_bundle() is None:
-            codes = [f'QA{i:03d}' for i in range(64)]
-            rows = [[CATEGORY_SCORES[c][random.Random(17 + i).choice(tuple(CATEGORY_SCORES[c]))]
-                     for c in FEATURES] for i in range(64)]
-            bundle, report = train(codes, rows, spec(), seed=17)
-            publish(bundle, report, 'kelompok')
+            seed_wp_and_model()
+            db.session.add(_Seed(key=MARKER))
+            db.session.commit()
+        elif not db.session.scalar(db.select(User.id).limit(1)):
+            raise RuntimeError('Railway demo marker exists but accounts are missing; refusing reset.')
         app.jinja_env.globals['railway_demo_banner'] = BANNER
 
+
 def seed_accounts():
-    required = {'admin': os.environ.get('ADMIN_PASSWORD'), 'penilai': os.environ.get('PENILAI_PASSWORD'), 'pimpinan': os.environ.get('PIMPINAN_PASSWORD')}
-    if any(not value for value in required.values()):
-        raise RuntimeError('ADMIN_PASSWORD, PENILAI_PASSWORD, PIMPINAN_PASSWORD wajib diisi.')
+    passwords = {
+        'admin': os.environ.get('ADMIN_PASSWORD'),
+        'penilai': os.environ.get('PENILAI_PASSWORD'),
+        'pimpinan': os.environ.get('PIMPINAN_PASSWORD'),
+    }
+    if any(not value or len(value) < 12 for value in passwords.values()):
+        raise RuntimeError('All deployment passwords must be distinct and at least 12 characters.')
+    if len(set(passwords.values())) != 3:
+        raise RuntimeError('Deployment passwords must be distinct.')
     with account_write():
-        for role, password in required.items():
+        for role, password in passwords.items():
             if db.session.scalar(db.select(User.id).where(User.username == role)) is None:
                 add_account(role, role, password, password)
 
+
 def seed_demo():
-    rng = random.Random(17)
+    rows = technical_rows()
     criteria = {c.code: c.id for c in Criterion.query}
-    for i in range(64):
-        student = Student(code=f'QA{i:03d}')
+    for code, values in rows.items():
+        student = Student(code=code)
         db.session.add(student)
         db.session.flush()
-        values = {c: rng.choice(tuple(CATEGORY_SCORES[c])) for c in FEATURES}
-        for code, value in values.items():
-            db.session.add(Assessment(student_id=student.id, criterion_id=criteria[code], raw_value=value))
-        db.session.execute(REVIEW.insert().values(student_id=student.id, student_code=student.code, status='approved'))
-    db.session.commit()
+        for criterion, value in zip(FEATURES, values):
+            db.session.add(Assessment(student_id=student.id, criterion_id=criteria[criterion], raw_value=value))
+        db.session.execute(REVIEW.insert().values(student_id=student.id, student_code=code, status='approved'))
+
+
+def seed_wp_and_model():
+    specs = spec()
+    codes, matrix = ranking_matrix(specs)
+    results = rank(codes, matrix, specs)
+    threshold = median(row['s'] for row in results)
+    payload = {'specs': specs, 'rows': [dict(row, label=int(row['s'] >= threshold)) for row in results],
+               'threshold': threshold, 'model_run': 'railway-synthetic-demo-v1',
+               'basis': 'median_seluruh_alternatif', 'matrix': dict(zip(codes, matrix))}
+    db.session.add(freeze_run(signature(specs), payload))
+
+    bundle, metrics = train(codes, matrix, specs, seed=17)
+    run_id = hashlib.sha256(b'railway-synthetic-demo-v1').hexdigest()[:32]
+    bundle.update(run_id=run_id, cohort='kelompok', parameter_signature=signature(specs))
+    app = __import__('flask').current_app
+    app.extensions['portable_group'] = (run_id, bundle)
+    app.config['PORTABLE_METRICS'] = json.dumps(metrics, ensure_ascii=False).encode()
+    app.config['RAILWAY_DEMO_MODEL'] = bundle

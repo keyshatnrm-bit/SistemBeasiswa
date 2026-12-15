@@ -18,6 +18,10 @@ app = create_app({
     'LOCAL_ACCOUNT_MODE': False,
     'INDIVIDUAL_ENABLED': False,
     'RESEARCH_DESKTOP': False,
+    'OPTION_B_DRAFT': True,
+    'TESTING': False,
+    'DEBUG': False,
+    'SESSION_COOKIE_SECURE': True,
     'SECRET_KEY': os.environ['SECRET_KEY'],
 })
 

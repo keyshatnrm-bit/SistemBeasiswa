@@ -27,7 +27,7 @@ Build command: Docker build default.
 Start command: `gunicorn --bind 0.0.0.0:${PORT} --workers 1 --threads 2 --timeout 120 wsgi_railway:app`.
 Healthcheck: `/healthz`.
 
-Startup idempotent. Schema, akun, fixture, dan model hanya dibuat bila belum tersedia. Database, arsip WP, akun, dan model ada di `/data`.
+Startup idempotent. Marker `railway-synthetic-demo-v1` mengunci bootstrap. Schema, akun, fixture, arsip WP, dan model demo hanya dibuat sekali. Fixture memakai 64 alternatif QA dan 384 penilaian yang sama untuk database, WP, dan training. Model demo dilatih di memori dari fixture tetap, dipasang melalui `portable_group` dan `PORTABLE_METRICS`, bukan `publish()`. Model riset Opsi B tetap ditolak. Database, arsip WP, dan akun ada di `/data`; model demo tidak perlu disimpan ke filesystem.
 
 ## Akun
 
