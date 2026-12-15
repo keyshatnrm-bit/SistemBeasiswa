@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Status administrasi{% endblock %}
+{% block content %}
+<h1>Status administrasi</h1>
+<p>Status pemeriksaan berkas terpisah dari label WP dan keputusan penerima.</p>
+{% if rows %}
+<div class="table-responsive"><table class="table">
+  <thead><tr><th scope="col">Kode pseudonim</th><th scope="col">Status administrasi</th></tr></thead>
+  <tbody>{% for code, status in rows %}<tr><th scope="row">{{ code }}</th><td>{{ status }}</td></tr>{% endfor %}</tbody>
+</table></div>
+{% else %}<p>Belum ada alternatif.</p>{% endif %}
+{% endblock %}

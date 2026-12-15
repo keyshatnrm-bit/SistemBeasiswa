@@ -73,7 +73,10 @@ def _row(row, width):
     row = _ordered(row, "feature row")
     if len(row) != width:
         raise ValueError("one converted score required for every criterion in order")
-    return [_positive(v, "converted score") for v in row]
+    scores = [_number(v, "converted score") for v in row]
+    if any(not 1 <= v <= 5 or not v.is_integer() for v in scores):
+        raise ValueError("converted score must be an integer from 1 to 5")
+    return scores
 
 
 def _dataset(codes, X, specs):
@@ -86,7 +89,8 @@ def _dataset(codes, X, specs):
 
 
 def signed_powers(specs):
-    """Eksponen untuk spesifikasi valid; skala relatif mencegah overflow jumlah bobot."""
+    """Eksponen bertanda; skala relatif mencegah overflow jumlah bobot."""
+    specs = _specs(specs)
     largest = max(s["weight"] for s in specs)
     weights = [s["weight"] / largest for s in specs]
     total = math.fsum(weights)

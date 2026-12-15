@@ -49,6 +49,8 @@ def update(source, base, manual, extra, out):
     if len(labels) < 10:
         raise ValueError('Minimum sepuluh pasangan sah belum tercapai.')
     pool = sorted(rows.keys() - labels.keys())
+    if len(pool) < 60:
+        raise ValueError('Butuh minimal 60 alternatif valid setelah reservasi; tidak ada model yang dilatih.')
     out.mkdir(parents=True, exist_ok=False)
     site = create_app({'SQLALCHEMY_DATABASE_URI': 'sqlite:///:memory:', 'MODEL_DIR': str(out / 'models')})
     with site.app_context():

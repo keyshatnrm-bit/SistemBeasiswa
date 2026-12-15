@@ -20,6 +20,7 @@
       {% set full = config.ACCOUNT_ROUTES|default(false) %}
       {% if full and g.user.role in ('admin','penilai') %}{{ nav('manage.index', 'Kelola data', 'manage.') }}{% endif %}
       {% if g.user.role in ('penilai','pimpinan') %}{{ nav('web.wp', 'Hasil WP') }}{% endif %}
+      {% if full and g.user.role == 'pimpinan' and applicant_review_enabled() %}{{ nav('manage.applicant_status', 'Status administrasi') }}{% endif %}
       {% if full and g.user.role in ('admin','pimpinan') %}{{ nav('web.evaluation', 'Evaluasi model') }}{% endif %}
       {{ nav('web.prediction', 'Cek prediksi') }}
       {% if full %}{{ nav('accounts.profile', 'Pengaturan akun') }}{% endif %}

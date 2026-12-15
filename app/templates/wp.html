@@ -1,6 +1,7 @@
 {% extends 'base.html' %}{% block title %}Hasil WP{% endblock %}{% block content %}
 <div class="page-head"><div><p class="eyebrow">PENILAIAN / WEIGHTED PRODUCT</p><h1>Riwayat dan peringkat</h1>
-<p class="lead-text">Parameter, matriks skor, dan hasil disimpan bersama saat perhitungan. Arsip lama tidak mengikuti perubahan parameter.</p></div>
+<p class="lead-text">Parameter, matriks skor, dan hasil disimpan bersama saat perhitungan. Arsip lama tidak mengikuti perubahan parameter.</p>
+{% if applicant_review_enabled() %}<p>Perhitungan baru hanya memasukkan alternatif yang lolos administrasi. Label WP bukan keputusan penerima.</p>{% endif %}</div>
 {% if selected and selected.has_results %}<div class="actions no-print">
   {% if g.user.role=='pimpinan' %}<a class="btn btn-primary" href="{{url_for('web.export_wp',ident=selected.id)}}">Unduh laporan CSV</a>{% endif %}
   <button type="button" class="btn btn-outline-primary" data-print>Cetak laporan</button></div>{% endif %}</div>
@@ -23,7 +24,7 @@
   <div class="panel"><span>Tidak layak</span><strong>{{ n_no }}</strong></div>
   <div class="panel"><span>Ambang S</span><strong class="h4 mb-0">{{ '%.6g'|format(p.threshold) if p.threshold is not none else '—' }}</strong><small>{{ 'belum tersedia' if p.threshold is none else 'S ≥ ambang → layak' }}</small></div>
 </div>
-<p>{% if p.basis=='median_seluruh_alternatif' %}Deskriptif: median S seluruh alternatif pada arsip ini.{% else %}Label pembanding model: median S data latih, jika tersedia.{% endif %} Ambang S: {{p.threshold if p.threshold is not none else 'belum tersedia'}}. Skor S sama dengan ambang masuk kelas 1. {% if p.model_run %}Model sumber: <code>{{p.model_run[:12]}}</code>.{% endif %}</p>
+<p>{% if p.basis in ('median_seluruh_alternatif', 'median_seluruh_alternatif_terverifikasi') %}Deskriptif: median S seluruh alternatif pada arsip ini.{% else %}Label pembanding model: median S data latih, jika tersedia.{% endif %} {% if p.basis in ('median_seluruh_alternatif_terverifikasi', 'median_model_latih_terverifikasi') %}Lingkup arsip: alternatif yang lolos administrasi saat dihitung.{% elif applicant_review_enabled() %}Arsip ini tidak mencatat penyaringan administrasi.{% endif %} Ambang S: {{p.threshold if p.threshold is not none else 'belum tersedia'}}. Skor S sama dengan ambang masuk kelas 1. {% if p.model_run %}Model sumber: <code>{{p.model_run[:12]}}</code>.{% endif %}</p>
 
 <details class="mb-3" open><summary>Bobot dan normalisasi</summary><div class="table-responsive"><table class="table"><thead><tr><th>Kriteria</th><th>Jenis</th><th class="num">Bobot</th><th class="num">w / Σw</th><th class="num">Eksponen bertanda</th></tr></thead><tbody>{% for s in p.specs %}<tr><th>{{s.code}} · {{s.name}}</th><td><span class="kind {{ s.kind }}">{{s.kind}}</span></td><td class="num">{{s.weight}}</td><td class="num">{{'%.6f'|format(powers[loop.index0]|abs)}}</td><td class="num">{{'%.6f'|format(powers[loop.index0])}}</td></tr>{% endfor %}</tbody>
 <tfoot><tr><th>Jumlah</th><td></td><td class="num">{{ p.specs|sum(attribute='weight') }}</td><td class="num">1.000000</td><td></td></tr></tfoot></table></div></details>

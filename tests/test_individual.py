@@ -4,6 +4,9 @@ import pytest
 
 @pytest.mark.parametrize('digits,k,weights,seed,ratio', [
     ('0088', 88, [1, 1, 9, 9, 4], 88, '70:30'),
+    ('0061', 61, [1, 1, 7, 2, 2], 61, '80:20'),
+    ('0069', 69, [1, 1, 7, 10, 5], 69, '80:20'),
+    ('0251', 51, [1, 3, 6, 2, 2], 251, '80:20'),
     ('9123', 23, [10, 2, 3, 4, 4], 123, '80:20'),
     ('0000', 0, [1, 1, 1, 1, 1], 0, '70:30'),
 ])
@@ -59,7 +62,9 @@ def test_tiga_baris_pilihan_objektif_dan_substitusi():
     assert 'Sumber' not in str((sheet, agg))
 
 
-@pytest.mark.parametrize('digits,seed,q', [('0088', 88, .3), ('9123', 123, .2)])
+@pytest.mark.parametrize('digits,seed,q', [
+    ('0088', 88, .3), ('9123', 123, .2), ('0061', 61, .2), ('0069', 69, .2), ('0251', 251, .2),
+])
 def test_dua_model_split_dan_label_individual(digits, seed, q):
     import math
     import numpy as np

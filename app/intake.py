@@ -6,13 +6,15 @@ import warnings
 from contextlib import closing
 from zipfile import ZipFile
 
-from flask import (Blueprint, Response, abort, flash, redirect, render_template_string,
-                   request, url_for)
+from flask import (Blueprint, Response, abort, flash, has_request_context, redirect,
+                   render_template_string, request, url_for)
 from openpyxl import Workbook, load_workbook
+from sqlalchemy import MetaData, inspect
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from .security import roles
-from .store import Student, add_records, convert, db, matrix, number, raw_text, signature, spec
+from .security import applicant_review_enabled, roles
+from .store import (Assessment, Criterion, Student, add_records, convert, db, matrix,
+                    number, raw_text, signature, spec)
 
 bp = Blueprint('intake', __name__)
 MAX_BYTES = 5 * 1024 * 1024
@@ -25,6 +27,56 @@ PSEUDONYM = re.compile(r'[A-Z]{1,4}[0-9]{3,12}')
 
 class IntakeError(ValueError):
     """Pesan aman untuk ditampilkan; jangan sertakan nama berkas atau isi sel."""
+
+
+# Separate metadata keeps legacy init, v2 migration, and snapshot table checks intact.
+# ponytail: current decision only; add a review history when process/evidence rules are approved.
+REVIEW = db.Table('applicant_review', MetaData(),
+                  db.Column('student_id', db.ForeignKey(Student.id, ondelete='CASCADE'), primary_key=True),
+                  db.Column('student_code', db.String(16), nullable=False),
+                  db.Column('status', db.String(8), nullable=False),
+                  db.CheckConstraint("status IN ('approved','rejected')"))
+REVIEW_LABELS = {'pending': 'Belum terverifikasi', 'approved': 'Lolos administrasi',
+                 'rejected': 'Tidak lolos administrasi'}
+
+
+def require_review_store():
+    if db.engine.dialect.name != 'sqlite' or not inspect(db.session.connection()).has_table(REVIEW.name):
+        message = 'Basis data latihan verifikasi belum disiapkan.'
+        if has_request_context():
+            abort(503, description=message)
+        raise IntakeError(message)
+
+
+def approved_students():
+    return db.select(Student.id).join(REVIEW, (REVIEW.c.student_id == Student.id)
+                                     & (REVIEW.c.student_code == Student.code)).where(REVIEW.c.status == 'approved')
+
+
+def review_statuses():
+    require_review_store()
+    return dict(db.session.execute(db.select(REVIEW.c.student_id, REVIEW.c.status).join(
+        Student, (REVIEW.c.student_id == Student.id) & (REVIEW.c.student_code == Student.code))).all())
+
+
+def ranking_matrix(specs):
+    if not applicant_review_enabled():
+        return matrix(specs)
+    require_review_store()
+    # One statement reads the approval and all raw values in the same snapshot.
+    required = {c['code']: c for c in specs}
+    rows = db.session.execute(db.select(Student.code, Criterion.code, Assessment.raw_value)
+        .outerjoin(Assessment, Assessment.student_id == Student.id)
+        .outerjoin(Criterion, Criterion.id == Assessment.criterion_id)
+        .where(Student.id.in_(approved_students())).order_by(Student.code))
+    values = {}
+    for code, criterion, raw in rows:
+        scores = values.setdefault(code, {})
+        if criterion in required:
+            scores[criterion] = convert(required[criterion], raw)
+    if values and (not required or any(scores.keys() != required.keys() for scores in values.values())):
+        raise IntakeError('Lengkapi penilaian semua alternatif yang lolos administrasi.')
+    return list(values), [[scores[c] for c in required] for scores in values.values()]
 
 
 def _csv_rows(data):
@@ -135,12 +187,13 @@ def stage_upload(filename, data, specs):
 # Tampilan milik blueprint ini; navigasi dan token memakai template induk aplikasi.
 _FORM = '''{% extends "base.html" %}{% block title %}Impor penilaian{% endblock %}{% block content %}
 <h1>Impor penilaian</h1>
-<p>Unggah salinan berpseudonim, bukan ekspor asli formulir. Hapus nama, kontak dan kolom pendukung.</p>
+{% if not review %}<p>Unggah salinan berpseudonim, bukan ekspor asli formulir. Hapus nama, kontak dan kolom pendukung.</p>
 <p>Header aktif: <code>{{ headers|join(',') }}</code>. Urutan kolom boleh berbeda.</p>
 <p>Gunakan ID dengan awalan 1–4 huruf kapital dan 3–12 digit. Isi <code>consent</code> dengan <strong>ya</strong>
-   hanya setelah memeriksa persetujuan asli. Satu baris tidak valid membatalkan seluruh impor.</p>
+   hanya setelah memeriksa persetujuan asli. Satu baris tidak valid membatalkan seluruh impor.</p>{% endif %}
 {% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
-{% if config.RESEARCH_DESKTOP %}<p class="alert alert-info">Impor dinonaktifkan pada salinan penelitian. Untuk perubahan, gunakan RUN_DEMO.bat.</p>{% else %}
+{% if review %}<p class="alert alert-info">Impor yang membuat alternatif dinonaktifkan. Admin mengelola alternatif; penilai mengisi penilaian melalui menu Kelola data.</p>
+{% elif config.RESEARCH_DESKTOP %}<p class="alert alert-info">Impor dinonaktifkan pada salinan penelitian. Untuk perubahan, gunakan RUN_DEMO.bat.</p>{% else %}
 <form method="post" enctype="multipart/form-data" class="panel">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   <label for="file">Salinan CSV (UTF-8) atau XLSX (satu lembar; tanpa rumus)</label>
@@ -157,10 +210,13 @@ _FORM = '''{% extends "base.html" %}{% block title %}Impor penilaian{% endblock 
 @bp.route('/import', methods=['GET', 'POST'])
 @roles('penilai')
 def import_file():
+    review = applicant_review_enabled()
+    if review and request.method == 'POST':
+        abort(403, description='Hanya admin yang dapat menambah alternatif.')
     specs = spec()
     headers = [ID, CONSENT, *(c['code'] for c in specs)]
     if request.method == 'GET':
-        return render_template_string(_FORM, headers=headers)
+        return render_template_string(_FORM, headers=headers, review=review)
     try:
         files = request.files.getlist('file')
         if set(request.files) != {'file'} or len(files) != 1 or not files[0].filename:
@@ -196,7 +252,7 @@ def export_scores(fmt):
     try:
         specs = spec()
         columns = _columns(specs)[2:]
-        codes, scores = matrix(specs)
+        codes, scores = ranking_matrix(specs)
     except ValueError:
         abort(422, description='Matriks belum lengkap atau skala tidak cocok. Periksa penilaian sebelum mengekspor.')
     rows = ([code, *values] for code, values in zip(codes, scores))

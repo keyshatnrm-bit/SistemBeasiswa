@@ -92,7 +92,7 @@ def test_changing_only_heldout_rows_cannot_change_selected_model_or_threshold():
 
     codes, X = synthetic()
     _, te = train_test_split(range(len(X)), test_size=0.3, random_state=88)
-    changed = [([10_000 + i, 0.001] if i in te else row) for i, row in enumerate(X)]
+    changed = [([6 - row[0], 6 - row[1]] if i in te else row) for i, row in enumerate(X)]
     a, ar = train(codes, X, specs(), splits=(0.3,))
     b, br = train(codes, changed, specs(), splits=(0.3,))
     assert a["threshold"] == b["threshold"] and a["model_name"] == b["model_name"]

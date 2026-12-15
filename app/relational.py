@@ -174,8 +174,12 @@ class Cell(Base):
     __table_args__=(db.ForeignKeyConstraint(['run_id','code'],[Result.run_id,Result.code]),db.CheckConstraint('score BETWEEN 1 AND 5'))
 
 
-def initialize(seed=True):
+def initialize(seed=True, *, uas=False):
     eng=db.engine; tables=set(inspect(eng).get_table_names()); expected={t.name for t in SHARED}|set(Base.metadata.tables)
+    from .security import applicant_review_enabled
+    if applicant_review_enabled():
+        from .intake import REVIEW
+        tables.discard(REVIEW.name)
     if tables and tables!=expected: raise ValueError('Target bukan basis v2 lengkap/kosong. Gunakan database baru, bukan init pada v1.')
     db.metadata.create_all(eng,tables=SHARED); Base.metadata.create_all(eng)
-    if seed: seed_parameters(); db.session.commit()
+    if seed: seed_parameters(uas=uas); db.session.commit()

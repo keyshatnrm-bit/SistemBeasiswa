@@ -1,5 +1,6 @@
 """Halaman publik dan alur WP; laporan selalu berasal dari satu arsip."""
 import csv
+from contextlib import nullcontext
 from io import StringIO
 from math import isfinite
 
@@ -7,11 +8,13 @@ from flask import Blueprint, Response, abort, g, redirect, render_template, requ
 from werkzeug.security import check_password_hash
 
 from ml.engine import rank, signed_powers
+from .accounts import _actor, account_write
+from .intake import approved_students, ranking_matrix, require_review_store
 from .manage import display_rule
 from .modelio import active_bundle, current_run
-from .security import bind_login, roles
+from .security import applicant_review_enabled, bind_login, roles
 from .store import (Assessment, Criterion, Prediction, Student, User, convert, freeze_run, run_model,
-                    db, matrix, signature, spec)
+                    db, signature, spec)
 
 bp = Blueprint('web', __name__)
 
@@ -77,13 +80,25 @@ def dashboard():
     WPRun = run_model()
     tables = [('Alternatif', Student), ('Kriteria', Criterion), ('Nilai tercatat', Assessment),
               ('Perhitungan WP', WPRun)]
-    counts = [(name, db.session.scalar(db.select(db.func.count()).select_from(table))) for name, table in tables]
+    approved = None
+    if applicant_review_enabled() and g.user.role == 'penilai':
+        require_review_store()
+        approved = approved_students()
+    counts = []
+    for name, table in tables:
+        count = db.select(db.func.count()).select_from(table)
+        if approved is not None and table in (Student, Assessment):
+            count = count.where((Student.id if table is Student else Assessment.student_id).in_(approved))
+        counts.append((name, db.session.scalar(count)))
     last = None if g.user.role == 'admin' else db.session.scalar(db.select(WPRun).order_by(WPRun.id.desc()).limit(1))
     criteria = spec()
     bundle, status = _model(criteria)
     # Revalidate stored raw values against current scales, not just a row count.
     good = {}; required = {c['code']: c for c in criteria}
-    for sid, code, value in db.session.execute(db.select(Assessment.student_id, Criterion.code, Assessment.raw_value).join(Criterion)):
+    assessments = db.select(Assessment.student_id, Criterion.code, Assessment.raw_value).join(Criterion)
+    if approved is not None:
+        assessments = assessments.where(Assessment.student_id.in_(approved))
+    for sid, code, value in db.session.execute(assessments):
         try:
             convert(required[code], value)
         except (ValueError, KeyError):
@@ -122,26 +137,32 @@ def wp():
     if request.method == 'POST':
         if g.user.role != 'penilai':
             abort(403, description='Hanya penilai yang dapat menjalankan WP.')
-        criteria = spec()
+        review = applicant_review_enabled()
         try:
-            codes, scores = matrix(criteria)
-            if not codes:
-                raise ValueError('Belum ada alternatif untuk dihitung.')
-            bundle, _ = _model(criteria)
-            threshold = float(bundle['threshold']) if bundle else None
-            basis = request.form.get('basis', 'median_model_latih')
-            if basis not in ('median_model_latih', 'median_seluruh_alternatif'):
-                raise ValueError('Dasar label tidak dikenal.')
-            if basis == 'median_seluruh_alternatif':
-                from statistics import median
-                threshold = median(r['s'] for r in rank(codes, scores, criteria))
-                bundle = None
-            rows = rank(codes, scores, criteria, threshold=threshold)
-            run = freeze_run(signature(criteria), {'rows': rows, 'specs': criteria,
-                        'threshold': threshold, 'basis': basis, 'matrix': dict(zip(codes, scores)),
-                        'model_run': bundle['run_id'] if bundle else None})
-            db.session.add(run)
-            db.session.commit()
+            with account_write() if review else nullcontext():
+                if review and _actor().role != 'penilai':
+                    abort(403)
+                criteria = spec()
+                codes, scores = ranking_matrix(criteria)
+                if not codes:
+                    raise ValueError('Belum ada alternatif lolos administrasi.' if review else 'Belum ada alternatif untuk dihitung.')
+                bundle, _ = _model(criteria)
+                threshold = float(bundle['threshold']) if bundle else None
+                basis = request.form.get('basis', 'median_model_latih')
+                if basis not in ('median_model_latih', 'median_seluruh_alternatif'):
+                    raise ValueError('Dasar label tidak dikenal.')
+                if basis == 'median_seluruh_alternatif':
+                    from statistics import median
+                    threshold = median(r['s'] for r in rank(codes, scores, criteria))
+                    bundle = None
+                rows = rank(codes, scores, criteria, threshold=threshold)
+                run = freeze_run(signature(criteria), {'rows': rows, 'specs': criteria,
+                            'threshold': threshold, 'basis': f'{basis}_terverifikasi' if review else basis,
+                            'matrix': dict(zip(codes, scores)),
+                            'model_run': bundle['run_id'] if bundle else None})
+                db.session.add(run)
+                if not review:
+                    db.session.commit()
         except ValueError as err:
             db.session.rollback()
             abort(422, description=str(err))

@@ -142,6 +142,10 @@ def build(source, out, manual=None):
         assert len(codes)==len(rec) and codes==sorted(r['code'] for r in rec)
         lookup={r['code']:r for r in rec}; assert all(x==lookup[c]['scores'] for c,x in zip(codes,X))
         table(out/'converted.csv',['id_alternatif',*CODES],(dict(id_alternatif=c,**dict(zip(CODES,x))) for c,x in zip(codes,X)))
+        if len(codes) < 60:
+            db.session.remove(); db.engine.dispose()
+            dump(out/'summary.json', stats)
+            return stats
         scores=rank(codes,X,specs); threshold=median(r['s'] for r in scores); rankings=rank(codes,X,specs,threshold)
         table(out/'wp-deskriptif.csv',['code','s','v','rank','label'],rankings)
         sm=math.fsum(r['v'] for r in rankings); assert math.isclose(sm,1,rel_tol=1e-12)
@@ -152,7 +156,8 @@ def build(source, out, manual=None):
         db.session.add(WPRun(signature=signature(specs),payload={'rows':rankings,'specs':specs,'threshold':threshold,
                        'model_run':None,'basis':'median_seluruh_alternatif','matrix':dict(zip(codes,X))}));db.session.commit()
         group,gr,gid=run_model(out,'kelompok',codes,X,specs,(.3,.2),digest)
-        personal=_individual_specs(specs); _,ir,iid=run_model(out,'individual',codes,X,personal,(.3,),digest)
+        from ml.individual import profile
+        personal=_individual_specs(specs, profile('0088')); _,ir,iid=run_model(out,'individual',codes,X,personal,(.3,),digest)
         group_sample=rank(codes[:3],X[:3],specs); person_sample=rank(codes[:3],X[:3],personal)
         for scope,specs_used,sample in [('kelompok',specs,group_sample),('0088',personal,person_sample)]:
             power=[s['weight']*(1 if s['kind']=='benefit' else -1)/sum(i['weight'] for i in specs_used) for s in specs_used]
@@ -165,8 +170,11 @@ def build(source, out, manual=None):
                      runs={'kelompok':gid,'individual':iid},warnings={'kelompok':gr['warnings'],'individual':ir['warnings']},
                      validation={'n_submitted':len(refs),'n_matched':sum(bool(r['code']) for r in matches),'n_valid':len(valid),
                      'status':'PARTIAL' if len(valid)<10 else 'DONE','n_disputed':sum(r['status']=='anotasi_berbeda' for r in matches)})
-        if valid:
-            reserve={r['code'] for r in valid}; rest=[(c,x) for c,x in zip(codes,X) if c not in reserve]
+        reserve = {r['code'] for r in valid}
+        rest = [(c, x) for c, x in zip(codes, X) if c not in reserve]
+        if valid and len(rest) < 60:
+            stats['validation'].update(status='INSUFFICIENT_TRAINING_COHORT', n_pool=len(rest))
+        elif valid:
             vb,vr,vid=run_model(out,'validasi',[c for c,x in rest],[x for c,x in rest],specs,(.3,),digest)
             vrows=[]; by_id={r['code']:r for r in scores}
             for r in valid:

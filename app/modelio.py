@@ -1,6 +1,8 @@
 """Only load locally generated joblib bundles from the configured, trusted directory."""
 import json
 import os
+import platform
+from importlib.metadata import version
 from pathlib import Path
 from tempfile import NamedTemporaryFile
 from uuid import uuid4
@@ -62,5 +64,7 @@ def compatible_bundle(run, scope):
         bundle = frozen[1]
     else:
         bundle = joblib.load(location() / run / 'model.joblib')
+    runtime = {'python': platform.python_version(), 'sklearn': version('scikit-learn'), 'numpy': version('numpy')}
     return bundle if (bundle.get('cohort') == scope and bundle.get('run_id') == run
-                      and bundle.get('parameter_signature') == signature()) else None
+                      and bundle.get('parameter_signature') == signature()
+                      and bundle.get('versions') == runtime) else None

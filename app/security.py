@@ -46,6 +46,12 @@ def account_allowed_here(user) -> bool:
     return local_account_mode() or db.session.get(_Seed, desktop_only_key(user.id)) is None
 
 
+def applicant_review_enabled():
+    config = current_app.config
+    return (config.get('APPLICANT_REVIEW') is True and not config.get('RESEARCH_DESKTOP')
+            and config.get('RESEARCH_SUMMARY') is None)
+
+
 def password_min():
     return 1 if local_account_mode() else STRONG_MIN
 
@@ -141,7 +147,8 @@ def secure(app):
     app.config.setdefault('LOCAL_ACCOUNT_MODE', False)
     app.extensions['local_login_budget'] = LocalLoginBudget()
     app.jinja_env.globals.update(csrf_token=csrf_token, password_min=password_min,
-                                 max_password=MAX_PASSWORD, username_pattern=USERNAME_PATTERN)
+                                 max_password=MAX_PASSWORD, username_pattern=USERNAME_PATTERN,
+                                 applicant_review_enabled=applicant_review_enabled)
 
     @app.before_request
     def check_request():

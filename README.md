@@ -24,6 +24,10 @@ Aplikasi Flask untuk mempelajari seleksi penerima beasiswa dengan **Weighted Pro
 
 Setup menyiapkan CPython **3.13.15 x64** dan dependensi terverifikasi dari [`requirements-win-py313.lock`](requirements-win-py313.lock). Jika unduhan terputus, ulangi `npm run setup`; paket yang sudah lolos pemeriksaan dipakai lagi.
 
+## Audit UAS
+
+Lihat [audit sumber](docs/audit-uas.md), [kesiapan workbook](docs/data-readiness.md), dan [keputusan metodologi](docs/keputusan-metodologi.md). Profil UAS bersifat draft dan terpisah dari demo serta penelitian. Workbook UAS belum layak untuk pelatihan.
+
 ## Pilih mode
 
 | Perintah | Mode | Sumber data |

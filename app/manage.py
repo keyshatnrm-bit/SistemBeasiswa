@@ -1,14 +1,16 @@
 """Form CRUD untuk parameter (admin) dan penilaian (penilai)."""
 
-from dataclasses import dataclass
-from .intake import PSEUDONYM
+from dataclasses import dataclass, replace
+from .intake import (PSEUDONYM, REVIEW, REVIEW_LABELS, approved_students,
+                     require_review_store, review_statuses)
 
-from flask import Blueprint, flash, redirect, render_template, request, url_for
+from flask import Blueprint, abort, flash, g, redirect, render_template, request, url_for
+from sqlalchemy.dialects.sqlite import insert
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import joinedload, selectinload
-from .accounts import manage_user
+from .accounts import _actor, account_write, manage_user
 
-from .security import roles
+from .security import applicant_review_enabled, roles
 from .store import (
     KINDS, Assessment, Criterion, Scale, Student, User, category_key,
     convert, criterion_spec, db, number, positive_weight, raw_text, valid_code,
@@ -41,10 +43,30 @@ RESOURCES = {
 }
 
 
+def _resource(key):
+    resource = RESOURCES[key]
+    if key == 'students' and applicant_review_enabled():
+        return replace(resource, role='admin', columns=(*resource.columns, 'Status administrasi'),
+                       help='Simpan kode pseudonim saja. Periksa persetujuan dan kelengkapan berkas di luar aplikasi.')
+    return resource
+
+
 @bp.get('/')
 @roles('admin', 'penilai')
 def index():
-    return render_template('manage_index.html', resources=RESOURCES)
+    return render_template('manage_index.html', resources={key: _resource(key) for key in RESOURCES},
+                           review=applicant_review_enabled())
+
+
+@bp.get('/status-administrasi')
+@roles('pimpinan')
+def applicant_status():
+    if not applicant_review_enabled():
+        abort(404)
+    statuses = review_statuses()
+    students = db.session.execute(db.select(Student.id, Student.code).order_by(Student.code))
+    return render_template('applicant_status.html', rows=[(code, REVIEW_LABELS[statuses.get(uid, 'pending')])
+                                                           for uid, code in students if PSEUDONYM.fullmatch(code)])
 
 
 def display_rule(rule):
@@ -80,11 +102,16 @@ def _listing(key):
         query = (Assessment.query.join(Student).join(Criterion)
                  .options(joinedload(Assessment.student), joinedload(Assessment.criterion).selectinload(scale_relation()))
                  .order_by(Student.code, Criterion.code))
+        if applicant_review_enabled():
+            query = query.where(Assessment.student_id.in_(approved_students()))
     else:
         model = RESOURCES[key].model
         query = model.query.order_by(User.username if key == 'users' else model.code)
-    return render_template('manage_list.html', key=key, resource=RESOURCES[key],
-                           rows=[(o.id, _row(key, o)) for o in query])
+    review = key == 'students' and applicant_review_enabled()
+    statuses = review_statuses() if review else {}
+    return render_template('manage_list.html', key=key, resource=_resource(key),
+                           rows=[(o.id, (o.code, REVIEW_LABELS[statuses.get(o.id, 'pending')]) if review
+                                   else _row(key, o)) for o in query])
 
 
 def _field(name, maximum):
@@ -166,6 +193,12 @@ def _save(key, obj, new):
         code = _field('code', 64)
         if not PSEUDONYM.fullmatch(code):
             raise ValueError('Gunakan ID pseudonim (1–4 huruf kapital diikuti 3–12 digit, misalnya A001).')
+        if not new and applicant_review_enabled() and obj.code != code:
+            if Assessment.query.filter_by(student_id=obj.id).first():
+                raise ValueError('Kode alternatif yang sudah dinilai tidak dapat diubah.')
+            if form.get('consent') != 'yes':
+                raise ValueError('Periksa kembali persetujuan untuk kode alternatif baru.')
+            db.session.execute(db.delete(REVIEW).where(REVIEW.c.student_id == obj.id))
         obj.code = code
     elif key == 'criteria':
         code = valid_code(_field('code', 64))
@@ -188,6 +221,8 @@ def _save(key, obj, new):
         obj.criterion, obj.rule, obj.score = criterion, rule, score
     else:
         student, criterion = _parent(Student, 'student_id'), _parent(Criterion, 'criterion_id')
+        if applicant_review_enabled() and not db.session.scalar(approved_students().where(Student.id == student.id)):
+            abort(404, description='Alternatif tidak ditemukan dalam lingkup penilaian.')
         if not new and (obj.student_id, obj.criterion_id) != (student.id, criterion.id):
             raise ValueError('Pasangan alternatif dan kriteria tidak dapat dipindahkan.')
         text = raw_text(form.get('raw_value'))
@@ -201,6 +236,8 @@ def _remove(key, obj):
         raise ValueError('Kriteria yang masih dipakai untuk penilaian tidak dapat dihapus.')
     if key == 'scales':
         _check_scales(obj.criterion, obj.id)
+    if key == 'students' and applicant_review_enabled() and Assessment.query.filter_by(student_id=obj.id).first():
+        raise ValueError('Alternatif dengan penilaian tersimpan tidak dapat dihapus.')
     db.session.delete(obj)
 
 
@@ -208,7 +245,12 @@ def _form(key, action, obj, error=None):
     template = 'manage_delete.html' if action == 'delete' else 'manage_form.html'
     criteria = (Criterion.query.options(selectinload(scale_relation())).order_by(Criterion.code).all()
                 if key in ('scales', 'assessments') and action != 'delete' else [])
-    students = Student.query.order_by(Student.code).all() if key == 'assessments' and action != 'delete' else []
+    students = []
+    if key == 'assessments' and action != 'delete':
+        query = Student.query.order_by(Student.code)
+        if applicant_review_enabled():
+            query = query.where(Student.id.in_(approved_students()))
+        students = query.all()
     values = {}
     if obj is not None:
         for name in ('username', 'role', 'code', 'name', 'weight', 'kind', 'criterion_id', 'student_id', 'score', 'raw_value'):
@@ -220,8 +262,11 @@ def _form(key, action, obj, error=None):
         if key == 'scales':
             values.update(min_inclusive=False, max_inclusive=False, integer=False)
         values.update({k: v for k, v in request.form.items() if k not in ('csrf_token', 'password')})
-    return render_template(template, key=key, resource=RESOURCES[key], action=action, obj=obj,
+    review_status = (review_statuses().get(obj.id, 'pending') if key == 'students' and action == 'edit'
+                     and obj is not None and applicant_review_enabled() else None)
+    return render_template(template, key=key, resource=_resource(key), action=action, obj=obj,
                            v=values, criteria=criteria, error=error,
+                           review_status=review_status, review_labels=REVIEW_LABELS,
                            student_choices=[(s.id, s.code) for s in students],
                            rules_for=rules_for, criterion_choices=[(c.id, f'{c.code} · {c.name}') for c in criteria],
                            details=_row(key, obj) if action == 'delete' else (), display_rule=display_rule), (400 if error else 200)
@@ -230,18 +275,44 @@ def _form(key, action, obj, error=None):
 def _dispatch(key, action, item_id=None):
     if key == 'users':
         return manage_user(action, item_id)
+    review = applicant_review_enabled() and key in ('students', 'assessments')
+    if review:
+        require_review_store()
     if action == 'list':
         return _listing(key)
     model = scale_model() if key == 'scales' else RESOURCES[key].model
-    obj = db.get_or_404(model, item_id) if item_id is not None else None
+    if item_id is not None and not 0 < item_id <= 2**63 - 1:
+        abort(404)
+    def target():
+        if item_id is None:
+            return None
+        if review and key == 'assessments':
+            return db.one_or_404(db.select(Assessment).where(Assessment.id == item_id,
+                                    Assessment.student_id.in_(approved_students())))
+        return db.get_or_404(model, item_id)
+
+    obj = target()
     if request.method == 'GET':
         return _form(key, action, obj)
-    try:
+
+    def save():
         if action == 'delete':
             _remove(key, obj)
         else:
             _save(key, obj if obj is not None else model(), obj is None)
-        db.session.commit()
+
+    try:
+        if applicant_review_enabled() and key in ('students', 'assessments'):
+            # Serialize with role changes, review decisions, and scoring/deletion.
+            with account_write():
+                actor = _actor()
+                if actor.role != _resource(key).role:
+                    abort(403)
+                obj = target()
+                save()
+        else:
+            save()
+            db.session.commit()
     except (ValueError, IntegrityError) as exc:
         db.session.rollback()
         error = str(exc) if isinstance(exc, ValueError) else 'Data ganda atau masih dirujuk; perubahan tidak disimpan.'
@@ -250,16 +321,52 @@ def _dispatch(key, action, item_id=None):
     return redirect(url_for(f'manage.{key}'))
 
 
+@roles('admin', 'penilai')
+def _students(key, action, item_id=None):
+    if g.user.role != _resource(key).role:
+        abort(403)
+    return _dispatch(key, action, item_id)
+
+
+@bp.post('/students/<int:item_id>/review')
+@roles('admin')
+def students_review(item_id):
+    if not applicant_review_enabled() or not 0 < item_id <= 2**63 - 1:
+        abort(404)
+    status = request.form.get('status')
+    if status not in REVIEW_LABELS:
+        abort(400, description='Status administrasi tidak valid.')
+    try:
+        with account_write():
+            _actor(admin=True)
+            require_review_store()
+            student = db.get_or_404(Student, item_id)
+            if request.form.get('code') != student.code:
+                abort(409, description='Kode alternatif berubah. Muat ulang halaman.')
+            if status == 'pending':
+                db.session.execute(db.delete(REVIEW).where(REVIEW.c.student_id == item_id))
+            else:
+                if request.form.get('checked_external') != 'yes' or not PSEUDONYM.fullmatch(student.code):
+                    abort(400, description='Periksa berkas di luar aplikasi dan gunakan kode pseudonim.')
+                values = {'student_code': student.code, 'status': status}
+                db.session.execute(insert(REVIEW).values(student_id=item_id, **values)
+                    .on_conflict_do_update(index_elements=[REVIEW.c.student_id], set_=values))
+    except ValueError as err:
+        abort(400, description=str(err))
+    flash('Status administrasi disimpan.', 'success')
+    return redirect(url_for('manage.students_edit', item_id=item_id))
+
+
 def _register(key, resource):
     # Endpoint eksplisit per koleksi; otorisasi melindungi GET dan POST.
     for action, path in [('list', ''), ('new', '/new'), ('edit', '/<int:item_id>/edit'), ('delete', '/<int:item_id>/delete')]:
         endpoint = key if action == 'list' else f'{key}_{action}'
-        bp.add_url_rule(f'/{key}{path}', endpoint, roles(resource.role)(_dispatch),
+        bp.add_url_rule(f'/{key}{path}', endpoint, _students if key == 'students' else roles(resource.role)(_dispatch),
                         defaults={'key': key, 'action': action}, methods=['GET'] if action == 'list' else ['GET', 'POST'])
 
 
-for _key, _resource in RESOURCES.items():
-    _register(_key, _resource)
+for _key, _definition in RESOURCES.items():
+    _register(_key, _definition)
 
 
 @bp.route('/users/<int:item_id>/reset', methods=['GET', 'POST'])

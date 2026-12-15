@@ -6,34 +6,50 @@ from pathlib import Path
 import click
 from .accounts import account_write, add_account
 from ml.engine import train, rank, predict, agreement
+from .intake import ranking_matrix
 from .modelio import publish, active_bundle, compatible_bundle
-from .store import db, spec, matrix, seed_parameters
+from .store import db, spec, seed_parameters
 
 
 def _key(code):
     return hashlib.sha256(str(code).encode()).hexdigest()
 
 
-def _individual_specs(columns):
-    weights = {'C1': 1, 'C2': 1, 'C3': 9, 'C4': 9, 'C5': 4}
-    if {s['code'] for s in columns} != weights.keys():
-        raise ValueError('Profil 0088 memerlukan lima kriteria awal; periksa versi parameter.')
-    return [dict(s, weight=weights[s['code']]) for s in columns]
+def _individual_specs(columns, settings):
+    from ml.research import CODES
+    if [s['code'] for s in columns] != CODES:
+        raise ValueError('Profil NIM memerlukan tepat C1–C5 sesuai urutan.')
+    return [dict(s, weight=w) for s, w in zip(columns, settings['weights'])]
 
 
 def register(app):
     @app.cli.command('init-db')
-    def init_db():
+    @click.option('--uas-draft', is_flag=True, help='Bobot laporan; hanya database SQLite latihan baru.')
+    def init_db(uas_draft):
         """Create missing tables and seed only reference parameters; never drop tables."""
-        from .store import relational
+        from flask import current_app
+        from sqlalchemy import inspect
+        from .intake import REVIEW
+        from .security import applicant_review_enabled
+        from .store import _Seed, relational
+        review = applicant_review_enabled()
+        if review and not uas_draft and (
+            db.engine.dialect.name != 'sqlite' or not inspect(db.engine).has_table(_Seed.__tablename__)
+            or db.session.get(_Seed, 'parameter-uas-draft-v1') is None
+        ):
+            raise click.ClickException('Inisialisasi basis latihan baru dengan init-db --uas-draft.')
+        if uas_draft and (db.engine.dialect.name != 'sqlite' or current_app.config.get('RESEARCH_DESKTOP') or
+                          inspect(db.engine).get_table_names()):
+            raise click.ClickException('Gunakan database SQLite latihan baru, bukan database yang sudah ada.')
         if relational():
             from .relational import initialize
-            initialize()
+            initialize(uas=uas_draft)
         else:
-            from sqlalchemy import inspect
             if 'perhitungan_wp' in inspect(db.engine).get_table_names():
                 raise click.ClickException('Target v2: gunakan factory app.relational_site.')
-            db.create_all(); seed_parameters(); db.session.commit()
+            db.create_all(); seed_parameters(uas=uas_draft); db.session.commit()
+        if review:
+            REVIEW.create(db.engine, checkfirst=True)
         click.echo('Skema dan parameter awal siap. Tidak ada responden atau akun bawaan.')
 
     @app.cli.command('create-admin')
@@ -49,23 +65,33 @@ def register(app):
         click.echo('Akun admin dibuat.')
 
     @app.cli.command('train')
-    @click.option('--seed', type=click.IntRange(0,2**32-1), default=88, show_default=True)
-    @click.option('--individual', is_flag=True, help='0088: split 70:30, tidak mengaktifkan model publik.')
+    @click.option('--seed', type=click.IntRange(0,2**32-1), help='Default kelompok: 88. Individual mengikuti NIM.')
+    @click.option('--individual', is_flag=True, help='Eksperimen nonpublik; default profil kompatibilitas 0088.')
+    @click.option('--nim', help='Empat digit terakhir NIM; memerlukan --individual.')
     @click.option('--reserve-ids', type=click.Path(exists=True, dir_okay=False,path_type=Path), help='Daftar ID validasi tanpa header, satu per baris. Tidak ikut eksperimen.')
-    def train_command(seed,individual,reserve_ids):
+    def train_command(seed, individual, nim, reserve_ids):
+        from ml.individual import profile
         try:
-            codes,X=matrix(); specs=spec()
-            if len(codes)<60: raise ValueError('Butuh minimal 60 alternatif valid; tidak ada model yang dilatih.')
+            if nim is not None and not individual:
+                raise ValueError('--nim memerlukan --individual.')
+            settings = profile('0088' if nim is None else nim) if individual else None
+            if settings is not None and seed is not None and seed != settings['seed']:
+                raise ValueError('Seed individual harus sesuai profil NIM.')
+            specs=spec(); codes,X=ranking_matrix(specs)
             excluded=set() if reserve_ids is None else set(reserve_ids.read_text(encoding='utf-8-sig').splitlines())
             excluded={key.strip() for key in excluded if key.strip()}
             if reserve_ids is not None and not excluded: raise ValueError('Daftar ID validasi kosong.')
             if not excluded.issubset(set(codes)): raise ValueError('Ada ID validasi yang belum cocok dengan data.')
             pairs=[(c,x) for c,x in zip(codes,X) if c not in excluded]
-            if individual:
-                if seed != 88: raise ValueError('Eksperimen individual 0088 menggunakan seed 88.')
-                specs = _individual_specs(specs)
+            if len(pairs) < 60:
+                raise ValueError('Butuh minimal 60 alternatif valid setelah reservasi; tidak ada model yang dilatih.')
+            splits = (0.3, 0.2)
+            if settings is not None:
+                specs = _individual_specs(specs, settings)
+                seed = settings['seed']
+                splits = (0.3,) if settings['split'] == '70:30' else (0.2,)
             bundle, report = train([p[0] for p in pairs], [p[1] for p in pairs], specs,
-                                   seed=seed, splits=(0.3,) if individual else (0.3, 0.2))
+                                   seed=88 if seed is None else seed, splits=splits)
             bundle['cohort_code_hashes']=[_key(p[0]) for p in pairs]
             scope = 'individual' if individual else ('validasi' if excluded else 'kelompok')
             report=dict(report, reserved_count=len(excluded), scope=scope)
@@ -81,7 +107,7 @@ def register(app):
         try:
             bundle=compatible_bundle(run_id,'validasi') if run_id is not None else active_bundle()
             if bundle is None: raise ValueError('Model tidak tersedia, salah lingkup, atau sudah usang.')
-            codes,X=matrix(); specs=spec(); by_code=dict(zip(codes,X)); ids=[]; manual=[]
+            specs=spec(); codes,X=ranking_matrix(specs); by_code=dict(zip(codes,X)); ids=[]; manual=[]
             with manual_csv.open(encoding='utf-8-sig',newline='') as source:
                 table=csv.DictReader(source)
                 if table.fieldnames!=['id_alternatif','label_narasumber']:
@@ -105,11 +131,13 @@ def register(app):
 
     @app.cli.command('wp-individual')
     @click.argument('ids', nargs=3)
-    def individual_wp(ids):
+    @click.option('--nim', default='0088', show_default=True, help='Empat digit terakhir NIM.')
+    def individual_wp(ids, nim):
         """Verification tool only; use exactly three verified alternatives, never write to group tables."""
+        from ml.individual import profile
         try:
-            specs = _individual_specs(spec())
-            codes,X=matrix(specs); by_code=dict(zip(codes,X))
+            specs = _individual_specs(spec(), profile(nim))
+            codes,X=ranking_matrix(specs); by_code=dict(zip(codes,X))
             if len(set(ids))!=3 or not set(ids).issubset(by_code): raise ValueError('Pilih tiga ID nyata yang berbeda dan valid.')
             rows=rank(list(ids),[by_code[i] for i in ids],specs)
         except ValueError as err: raise click.ClickException(str(err)) from err

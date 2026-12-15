@@ -142,10 +142,20 @@ def freeze_run(sig, payload):
     return WPRun(signature=sig, payload=payload)
 
 
-def seed_parameters():
-    """Instal parameter awal sekali; tidak menghidupkan kembali aturan yang dihapus."""
-    key = 'parameter-kelompok-v1'
+UAS_WEIGHTS = {'C1': 20, 'C2': 30, 'C3': 20, 'C4': 15, 'C5': 15}
+
+
+def seed_parameters(*, uas=False):
+    """Instal satu profil awal; profil UAS hanya untuk basis latihan baru."""
+    key = 'parameter-uas-draft-v1' if uas else 'parameter-kelompok-v1'
     if db.session.get(_Seed, key) is not None:
+        return
+    if uas and (db.session.scalar(db.select(_Seed.key).limit(1)) is not None or
+                db.session.scalar(db.select(Criterion.id).limit(1)) is not None or
+                db.session.scalar(db.select(Student.id).limit(1)) is not None or
+                db.session.scalar(db.select(run_model().id).limit(1)) is not None):
+        raise ValueError('Profil UAS memerlukan database latihan baru yang kosong.')
+    if not uas and db.session.get(_Seed, 'parameter-uas-draft-v1') is not None:
         return
     defaults = (
         ('C1', 'IPK', 4, 'benefit', [(i + 1, _range(lo, hi, right=i == 4))
@@ -163,7 +173,7 @@ def seed_parameters():
     )
     for code, name, weight, kind, rules in defaults:
         if Criterion.query.filter_by(code=code).first() is None:
-            db.session.add(Criterion(code=code, name=name, weight=weight, kind=kind,
+            db.session.add(Criterion(code=code, name=name, weight=UAS_WEIGHTS[code] if uas else weight, kind=kind,
                                      **{scale_relation().key: [scale_model()(score=s, rule=r) for s, r in rules]}))
     db.session.add(_Seed(key=key))
     db.session.flush()

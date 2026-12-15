@@ -27,7 +27,11 @@
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
   {% if key == 'students' %}
     {{ field('code', 'Kode alternatif anonim', 64) }}
-    {% if action == 'new' %}{{ check('consent', 'Saya sudah memeriksa persetujuan responden untuk penggunaan data ini.') }}{% endif %}
+    {% if action == 'new' %}{{ check('consent', 'Saya sudah memeriksa persetujuan responden untuk penggunaan data ini.') }}
+    {% elif applicant_review_enabled() %}
+      <div class="form-check"><input class="form-check-input" id="consent" name="consent" type="checkbox" value="yes">
+      <label class="form-check-label" for="consent">Saya telah memeriksa kembali persetujuan jika kode berubah. Perubahan kode menghapus status sebelumnya.</label></div>
+    {% endif %}
   {% elif key == 'criteria' %}
     {{ field('code', 'Kode kriteria', 64) }}{{ field('name', 'Nama kriteria', 120) }}
     {{ field('weight', 'Bobot awal', 40, true, 'number', 'any') }}
@@ -62,4 +66,19 @@
   <p class="mt-3"><button class="btn btn-primary" type="submit">Simpan</button>
     <a class="btn btn-outline-secondary" href="{{ url_for('manage.' ~ key) }}">Batal</a></p>
 </form>
+{% if review_status and not error %}
+<form method="post" action="{{ url_for('manage.students_review', item_id=obj.id) }}" class="panel narrow-left mt-3">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <input type="hidden" name="code" value="{{ obj.code }}">
+  <h2 class="h5">Verifikasi administrasi · {{ obj.code }}</h2>
+  <p>Status saat ini: {{ review_labels[review_status] }}. Status ini bukan label WP atau keputusan penerima.</p>
+  <label for="status">Status baru</label>
+  <select class="form-select mb-2" id="status" name="status" required>
+    <option value="">Pilih…</option>
+    {% for key, label in review_labels.items() %}<option value="{{ key }}">{{ label }}</option>{% endfor %}
+  </select>
+  {{ check('checked_external', 'Saya telah memeriksa persetujuan dan berkas terkait di luar aplikasi.') }}
+  <button class="btn btn-primary mt-3" type="submit">Simpan status</button>
+</form>
+{% endif %}
 {% endblock %}
