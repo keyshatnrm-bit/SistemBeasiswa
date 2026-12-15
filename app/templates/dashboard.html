@@ -21,9 +21,11 @@
   <section class="panel"><h2>Status model</h2>
     <p class="mb-2"><span class="badge-rb {{ 'badge-ok' if model == 'Siap' else 'badge-warn' }}">{{ model }}</span>{% if version %} · versi <code>{{ version[:12] }}</code>{% endif %}</p>
     <p class="small-note">Perubahan parameter memerlukan pemeriksaan ulang sebelum model bisa digunakan.</p>
-    {% if g.user.role in ('admin','pimpinan') %}<a href="{{url_for('web.evaluation')}}">Lihat evaluasi empat eksperimen kelompok</a>{% endif %}
+    {% if g.user.role in ('admin','pimpinan') %}<a href="{{url_for('web.evaluation')}}">Lihat evaluasi model</a>{% endif %}
   </section>
 </div>
+
+{% if g.user.role == 'admin' %}<section class="panel my-3"><h2>Informasi konfigurasi</h2><p class="mb-0">Konfigurasi aktif memakai enam kriteria dan data sintetis untuk demonstrasi online. Gerbang penelitian tetap terpisah; perubahan kriteria atau bobot memerlukan pemeriksaan ulang model.</p></section>{% endif %}
 
 <section class="panel my-3"><h2>Alat kerja</h2><div class="grid-3 mt-2">
   {% if g.user.role in ('admin','penilai') %}<a class="tool" href="{{ url_for('manage.index') }}"><strong>Manajemen data</strong><span>{% if g.user.role == 'admin' %}Akun, kriteria dan bobot, skala konversi.{% else %}Alternatif dan nilai penilaian.{% endif %}</span></a>{% endif %}

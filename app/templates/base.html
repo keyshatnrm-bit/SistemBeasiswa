@@ -43,14 +43,13 @@
 {% endif %}
 <main id="main" class="container py-4 {% if g.user %}app-main{% endif %}">
 {% include '_desktop_mode.html' %}
-{% if railway_demo_banner is defined %}<p class="alert alert-warning"><strong>{{ railway_demo_banner }}</strong></p>{% endif %}
-{% if config.OPTION_B_DRAFT %}<p class="alert alert-info">Opsi B: draft enam kriteria. Belum disahkan untuk penelitian atau penetapan penerima.</p>{% endif %}
 {% for category,message in get_flashed_messages(with_categories=true) %}<div class="alert {{ 'alert-success' if category == 'success' else 'alert-info' }}" role="status">{{message}}</div>{% endfor %}
 {% block content %}{% endblock %}
 </main>
 <footer class="site"><div class="container inner">
   <p><strong>Ruang Beasiswa</strong> · Praktikum Sistem Informasi · SPK beasiswa</p>
   <p>Bukan kanal resmi pendaftaran. Keputusan penerima tetap dari penyelenggara dan fakultas.</p>
+  {% if railway_demo_banner is defined %}<p class="small-note demo-footer-note">Prototipe akademik sistem pendukung keputusan beasiswa. Versi online menggunakan data demonstrasi, bukan keputusan penerimaan resmi.</p>{% endif %}
 </div></footer>
 </body>
 </html>

@@ -40,6 +40,9 @@ def initialize(app, data):
             db.session.commit()
         elif not db.session.scalar(db.select(User.id).limit(1)):
             raise RuntimeError('Railway demo marker exists but accounts are missing; refusing reset.')
+        else:
+            # Rebuild trusted inference in memory after every process restart.
+            seed_wp_and_model(train_only=True)
         app.jinja_env.globals['railway_demo_banner'] = BANNER
 
 
@@ -71,15 +74,21 @@ def seed_demo():
         db.session.execute(REVIEW.insert().values(student_id=student.id, student_code=code, status='approved'))
 
 
-def seed_wp_and_model():
+def seed_wp_and_model(train_only=False):
     specs = spec()
-    codes, matrix = ranking_matrix(specs)
+    fixture = technical_rows()
+    codes = list(fixture)
+    matrix = [[CATEGORY_SCORES[c][value] for c, value in zip(FEATURES, fixture[code])] for code in codes]
+    actual_codes, actual_matrix = ranking_matrix(specs)
+    if actual_codes != codes or actual_matrix != matrix:
+        raise RuntimeError('Synthetic fixture mismatch between database and training matrix.')
     results = rank(codes, matrix, specs)
     threshold = median(row['s'] for row in results)
     payload = {'specs': specs, 'rows': [dict(row, label=int(row['s'] >= threshold)) for row in results],
                'threshold': threshold, 'model_run': 'railway-synthetic-demo-v1',
                'basis': 'median_seluruh_alternatif', 'matrix': dict(zip(codes, matrix))}
-    db.session.add(freeze_run(signature(specs), payload))
+    if not train_only:
+        db.session.add(freeze_run(signature(specs), payload))
 
     bundle, metrics = train(codes, matrix, specs, seed=17)
     run_id = hashlib.sha256(b'railway-synthetic-demo-v1').hexdigest()[:32]

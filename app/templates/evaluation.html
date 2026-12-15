@@ -4,7 +4,7 @@
 <tbody>{% for row in matrix %}{% set i = loop.index0 %}<tr><th scope="row" class="side">{{ row_label }} {{ i }}</th>{% for v in row %}<td class="{{ 'hit' if loop.index0 == i else ('miss' if v else 'zero') }}">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
 {%- endmacro %}
 <div class="page-head"><div><p class="eyebrow">MODEL / EVALUASI KELOMPOK</p><h1>Evaluasi model</h1>
-<p class="lead-text">Data uji mengukur seberapa baik model meniru label WP, bukan peluang lolos seleksi resmi. Urutan kelas: 0 tidak layak, 1 layak.</p></div>
+<p class="lead-text">Data uji mengukur seberapa baik model meniru label WP, bukan peluang lolos seleksi resmi. Model online dilatih dari data sintetis demonstrasi. Urutan kelas: 0 tidak layak, 1 layak.</p></div>
 {% if report %}<button type="button" class="btn btn-outline-primary no-print" data-print>Cetak evaluasi</button>{% endif %}</div>
 {% if not report %}<p role="status" class="alert alert-info">{{status}}. Tidak ada evaluasi model aktif yang dapat ditampilkan.</p>{% else %}
 
