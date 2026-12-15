@@ -1,5 +1,7 @@
 # Keputusan metodologi yang masih terbuka
 
+Untuk alternatif terpisah yang dipilih pemilik proyek, lihat [Opsi B — draft enam kriteria](opsi-b.md). Catatan di bawah menjelaskan profil historis lima kriteria dan tidak menyatakan Opsi B sudah disahkan.
+
 PDF dosen hlm. 2 meminta kriteria, skala, jenis dan bobot dengan justifikasi narasumber. Kedua DOCX menyepakati C1 IPK *benefit* 20%, C2 penghasilan *cost* 30%, C3 tanggungan *benefit* 20%, C4 prestasi *benefit* 15%, C5 organisasi *benefit* 15%. Bobot legacy `4,3,3,5,4` bukan ekuivalen. Lampiran DOCX belum cukup untuk menerbitkan skala final. IPK dicetak `3,00–3,20`, `3,21–3,40`, `3,41–3,60`, `3,61–3,80`, `3,81–4,00`; perlu keputusan untuk IPK di bawah 3,00 dan presisi lebih dari dua desimal. Rentang penghasilan tidak mencakup `>4.000.000` sampai `5.000.000`. Prestasi dan organisasi juga memakai sebutan berbeda dari skala aktif. Narasumber harus mengesahkan seluruh batas dan kategori beserta padanannya.
 
 ## Konflik arah penghasilan (C2)

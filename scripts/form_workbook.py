@@ -16,6 +16,7 @@ from openpyxl import load_workbook
 
 from app import create_app
 from app.store import category_key, convert, db, seed_parameters, spec
+from ml.option_b import FEATURES as OPTION_B_FEATURES, canonical_category as option_b_category
 
 HEADERS = (
     'Cap waktu', 'Fakultas', 'Program Studi',
@@ -84,12 +85,23 @@ def _criterion(code, value, rule):
     return 'cocok_skala_draft'
 
 
-def _rows(path):
+def _snapshot(path):
     try:
         with Path(path).open('rb') as stream:
             data = stream.read(MAX_BYTES + 1)
-        if not data or len(data) > MAX_BYTES:
-            raise WorkbookError('Berkas kosong atau melebihi batas 5 MiB.')
+    except OSError:
+        raise WorkbookError('XLSX tidak dapat dibaca atau tidak valid.') from None
+    if not data or len(data) > MAX_BYTES:
+        raise WorkbookError('Berkas kosong atau melebihi batas 5 MiB.')
+    return data
+
+
+def _rows(path):
+    yield from _snapshot_rows(_snapshot(path))
+
+
+def _snapshot_rows(data):
+    try:
         with ZipFile(BytesIO(data)) as archive:
             parts = archive.infolist()
             if len(parts) > 512 or sum(p.file_size for p in parts) > MAX_EXPANDED:
@@ -122,8 +134,12 @@ def _repeated(counts):
     return {'kelompok': len(sizes), 'baris': sum(sizes), 'lebih_dari_satu_per_kelompok': sum(n - 1 for n in sizes)}
 
 
-def audit_workbook(path, specs):
+def audit_workbook(path, specs=None, *, option_b=False):
     """Agregat saja. Tidak mengeluarkan ID, baris, timestamp, opsi, atau skor."""
+    if option_b:
+        return _audit_option_b(path)
+    if specs is None:
+        raise WorkbookError('Skema audit tidak tersedia.')
     rules = {r['code']: r for r in specs}
     criteria = {code: dict.fromkeys(STATES, 0) for code in ('C1', 'C2', 'C3', 'C4', 'C5')}
     all_rows, answers, times = Counter(), Counter(), Counter()
@@ -179,9 +195,15 @@ def audit_workbook(path, specs):
     }
 
 
+def _audit_option_b(path):
+    from scripts.option_b_workbook import audit_workbook
+    return audit_workbook(path)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('workbook', type=Path, metavar='WORKBOOK.xlsx')
+    parser.add_argument('--option-b', action='store_true', help='Audit profil draft enam kriteria.')
     args, extra = parser.parse_known_args(argv)
     if extra:
         parser.error('Argumen tidak dikenal.')
@@ -191,7 +213,7 @@ def main(argv=None):
         db.create_all()
         seed_parameters()
         try:
-            report = audit_workbook(args.workbook, spec())
+            report = audit_workbook(args.workbook, spec(), option_b=args.option_b)
         except WorkbookError as exc:
             print(exc, file=sys.stderr)
             return 2

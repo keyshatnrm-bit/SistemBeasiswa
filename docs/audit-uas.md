@@ -31,6 +31,10 @@ Buat akun Penilai dan Pimpinan melalui Admin. Admin mencatat ID pseudonim, memer
 
 `init-db --uas-draft` menolak basis berisi tabel. Factory menyimpan `uas-draft.sqlite3` dan `uas-draft-models` terpisah. Tabel tambahan `applicant_review` menyimpan keputusan saat ini, bukan dokumen atau riwayat verifikasi. Tidak ada migrasi dari demo/riset atau konversi status otomatis. Untuk rollback, hentikan server draft; simpan direktori latihan utuh dan kembali ke `npm run demo` atau runtime penelitian yang berizin. Jangan menjalankan mode legacy pada database draft untuk seleksi karena mode legacy tidak memfilter status administrasi. Tidak perlu menghapus tabel, data, atau model.
 
+## Opsi B
+
+Implementasi profil enam kriteria draft tercatat di [docs/opsi-b.md](opsi-b.md). Audit workbook aktual melalui adapter Opsi B menghasilkan: 70 respons, 70/70 atribut lengkap, 62 metadata lengkap, 8 metadata perlu verifikasi, 70 izin belum tersedia, 0 layak, 0 pelatihan otomatis. Profil baru tidak menimpa lima kriteria, model lama, demo, atau snapshot penelitian.
+
 ## Bukti dan batas
 
 - Baseline `npm test`: 13 Node lulus; 284 Python lulus, 2 dilewati. Demo terverifikasi: 64 alternatif sintetis, 320 penilaian, 1 arsip WP, model siap dan `/login` tersedia. Riset privat tidak tersedia di checkout ini; `npm run dev` menolak paket yang tidak lengkap tanpa beralih ke demo. Inventaris source QA diperbarui untuk 68 berkas; pin runtime dan checksum snapshot penelitian tidak berubah.

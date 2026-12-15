@@ -57,13 +57,23 @@ def create_app(test_config=None):
 
 def create_uas_app(directory):
     """Latihan lokal dengan database dan model tersendiri; bukan launcher snapshot."""
+    return _create_draft(directory, 'uas-draft')
+
+
+def create_option_b_app(directory):
+    """Profil usulan enam kriteria, terpisah dari semua profil historis."""
+    return _create_draft(directory, 'option-b-draft')
+
+
+def _create_draft(directory, name):
     root = Path(directory).expanduser().resolve(strict=True)
     if not root.is_dir() or root.is_relative_to(Path(__file__).resolve().parents[1]):
         raise ValueError('Gunakan direktori latihan lokal yang sudah dibuat di luar repository.')
     from sqlalchemy.engine import URL
-    database = root / 'uas-draft.sqlite3'
-    models = root / 'uas-draft-models'
+    database = root / f'{name}.sqlite3'
+    models = root / f'{name}-models'
     if database.resolve() != database or models.resolve() != models or (database.exists() and database.stat().st_nlink != 1):
         raise ValueError('Database dan folder model latihan tidak boleh berupa link.')
     return create_app({'SQLALCHEMY_DATABASE_URI': URL.create('sqlite', database=str(database)),
-                       'MODEL_DIR': str(models), 'SCHEMA_RELATIONAL': True, 'APPLICANT_REVIEW': True})
+                       'MODEL_DIR': str(models), 'SCHEMA_RELATIONAL': True, 'APPLICANT_REVIEW': True,
+                       'OPTION_B_DRAFT': name == 'option-b-draft'})

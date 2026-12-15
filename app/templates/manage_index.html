@@ -7,7 +7,7 @@
   {% for key, resource in resources.items() if resource.role == g.user.role %}
     <a class="tool" href="{{ url_for('manage.' ~ key) }}"><strong>{{ resource.label }}</strong><span>{{ resource.help }}</span></a>
   {% endfor %}
-  {% if g.user.role == 'penilai' %}<a class="tool" href="{{ url_for('intake.import_file') }}"><strong>{{ 'Unduh skor' if review else 'Impor dan unduh skor' }}</strong><span>{{ 'Unduh skor alternatif yang lolos administrasi.' if review else 'Unggah banyak alternatif sekaligus dari CSV/XLSX berpseudonim, atau unduh skor kriteria.' }}</span></a>
+  {% if g.user.role == 'penilai' %}<a class="tool" href="{{ url_for('intake.import_file') }}"><strong>{{ 'Unduh skor' if review and not config.OPTION_B_DRAFT else 'Impor dan unduh skor' }}</strong><span>{{ 'Impor penilaian atau unduh skor untuk alternatif yang lolos administrasi.' if config.OPTION_B_DRAFT else ('Unduh skor alternatif yang lolos administrasi.' if review else 'Unggah banyak alternatif sekaligus dari CSV/XLSX berpseudonim, atau unduh skor kriteria.') }}</span></a>
   <a class="tool primary" href="{{ url_for('web.wp') }}"><strong>Hitung WP</strong><span>Setelah semua nilai lengkap, hitung vektor S dan V lalu simpan peringkat.</span></a>{% endif %}
 </div>
 <p class="small-note mt-3">{% if g.user.role == 'admin' %}Urutan kerja: kriteria dan bobot → skala konversi → akun penilai dan pimpinan.{% elif review %}Isi penilaian alternatif yang didaftarkan admin. WP hanya menghitung alternatif yang lolos administrasi.{% else %}Urutan kerja: alternatif → penilaian tiap kriteria → hitung WP.{% endif %}</p>

@@ -1,6 +1,6 @@
 # Kesiapan data workbook formulir UAS
 
-**Belum siap untuk WP atau pelatihan.** Ekspor lokal berisi 70 baris respons dan 9 kolom. **0 baris dapat dinyatakan layak** menurut skema lima kriteria dan persyaratan izin yang berlaku. Jumlah respons mentah bukan jumlah alternatif valid; minimum 60 alternatif valid berlaku setelah reservasi validasi narasumber, sebelum pembagian latih/uji. Snapshot lama dan data demo sintetis bukan pengganti respons UAS.
+**Belum siap untuk WP atau pelatihan.** Ekspor lokal berisi 70 baris respons dan 9 kolom. Audit Opsi B menggunakan `python -B -m scripts.form_workbook --option-b <workbook.xlsx>` dan memeriksa enam atribut workbook tanpa menganggap izin tersedia. **0 baris dapat dinyatakan layak** menurut skema lima kriteria dan persyaratan izin yang berlaku. Jumlah respons mentah bukan jumlah alternatif valid; minimum 60 alternatif valid berlaku setelah reservasi validasi narasumber, sebelum pembagian latih/uji. Snapshot lama dan data demo sintetis bukan pengganti respons UAS.
 
 | Kriteria | Temuan agregat | Keputusan sebelum dipakai |
 |---|---|---|
@@ -35,4 +35,4 @@ $python = Join-Path $state "$venv\Scripts\python.exe"
 & $python -B -m pytest -q tests/test_form_workbook.py
 ```
 
-Adapter membaca satu lembar terlihat, mengenali header terlepas dari urutan, dan hanya mencetak JSON agregat. Tidak mengubah sumber, membuat dataset, membuka jalur impor web, atau melatih model. Exit `0` berarti audit selesai, **bukan** data siap; exit `2` berarti masukan tidak valid. Jangan simpan workbook, hasil per baris, atau bukti izin ke Git. Lanjutkan hanya setelah izin terverifikasi, pemetaan final disahkan, duplikat ditinjau secara privat, dan jumlah alternatif valid setelah reservasi mencukupi. Lihat [keputusan metodologi](keputusan-metodologi.md).
+Adapter membaca satu lembar terlihat, mengenali header terlepas dari urutan, dan hanya mencetak JSON agregat. Tidak mengubah sumber, membuat dataset, membuka jalur impor web, atau melatih model. Exit `0` berarti audit selesai, **bukan** data siap; exit `2` berarti masukan tidak valid. Jangan simpan workbook, hasil per baris, atau bukti izin ke Git. Lanjutkan hanya setelah izin terverifikasi, pemetaan final disahkan, duplikat ditinjau secara privat, dan jumlah alternatif valid setelah reservasi mencukupi. Lihat [keputusan metodologi](keputusan-metodologi.md) dan [Opsi B](opsi-b.md). Opsi B aktual: 70/70 atribut lengkap, 62 metadata lengkap, 8 metadata perlu verifikasi, 70 izin belum tersedia, 0 layak, 0 pelatihan otomatis.

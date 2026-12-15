@@ -8,7 +8,7 @@ from .accounts import account_write, add_account
 from ml.engine import train, rank, predict, agreement
 from .intake import ranking_matrix
 from .modelio import publish, active_bundle, compatible_bundle
-from .store import db, spec, seed_parameters
+from .store import OPTION_B_SEED, _Seed, db, spec, seed_parameters
 
 
 def _key(code):
@@ -25,25 +25,30 @@ def _individual_specs(columns, settings):
 def register(app):
     @app.cli.command('init-db')
     @click.option('--uas-draft', is_flag=True, help='Bobot laporan; hanya database SQLite latihan baru.')
-    def init_db(uas_draft):
+    @click.option('--option-b', is_flag=True, help='Enam kriteria; hanya dengan factory create_option_b_app.')
+    def init_db(uas_draft, option_b):
         """Create missing tables and seed only reference parameters; never drop tables."""
         from flask import current_app
         from sqlalchemy import inspect
         from .intake import REVIEW
         from .security import applicant_review_enabled
-        from .store import _Seed, relational
+        from .store import relational
         review = applicant_review_enabled()
-        if review and not uas_draft and (
+        draft_b = current_app.config.get('OPTION_B_DRAFT') is True
+        if (option_b and not (draft_b and review)) or (draft_b and uas_draft):
+            raise click.ClickException('Gunakan factory dan opsi inisialisasi yang sesuai dengan profil.')
+        if review and not (uas_draft or option_b) and (
             db.engine.dialect.name != 'sqlite' or not inspect(db.engine).has_table(_Seed.__tablename__)
-            or db.session.get(_Seed, 'parameter-uas-draft-v1') is None
+            or db.session.get(_Seed, OPTION_B_SEED if draft_b else 'parameter-uas-draft-v1') is None
         ):
-            raise click.ClickException('Inisialisasi basis latihan baru dengan init-db --uas-draft.')
-        if uas_draft and (db.engine.dialect.name != 'sqlite' or current_app.config.get('RESEARCH_DESKTOP') or
-                          inspect(db.engine).get_table_names()):
+            option = '--option-b' if draft_b else '--uas-draft'
+            raise click.ClickException(f'Inisialisasi basis latihan baru dengan init-db {option}.')
+        if (uas_draft or option_b) and (db.engine.dialect.name != 'sqlite' or current_app.config.get('RESEARCH_DESKTOP') or
+                                        inspect(db.engine).get_table_names()):
             raise click.ClickException('Gunakan database SQLite latihan baru, bukan database yang sudah ada.')
         if relational():
             from .relational import initialize
-            initialize(uas=uas_draft)
+            initialize(uas=uas_draft, option_b=option_b)
         else:
             if 'perhitungan_wp' in inspect(db.engine).get_table_names():
                 raise click.ClickException('Target v2: gunakan factory app.relational_site.')
@@ -70,8 +75,12 @@ def register(app):
     @click.option('--nim', help='Empat digit terakhir NIM; memerlukan --individual.')
     @click.option('--reserve-ids', type=click.Path(exists=True, dir_okay=False,path_type=Path), help='Daftar ID validasi tanpa header, satu per baris. Tidak ikut eksperimen.')
     def train_command(seed, individual, nim, reserve_ids):
+        from flask import current_app
         from ml.individual import profile
         try:
+            if current_app.config.get('OPTION_B_DRAFT') or (current_app.config.get('SCHEMA_RELATIONAL')
+                                                            and db.session.get(_Seed, OPTION_B_SEED)):
+                raise ValueError('Opsi B belum disahkan: pelatihan penelitian dinonaktifkan. Gunakan fixture teknis untuk pengujian.')
             if nim is not None and not individual:
                 raise ValueError('--nim memerlukan --individual.')
             settings = profile('0088' if nim is None else nim) if individual else None
@@ -135,7 +144,10 @@ def register(app):
     def individual_wp(ids, nim):
         """Verification tool only; use exactly three verified alternatives, never write to group tables."""
         from ml.individual import profile
+        from flask import current_app
         try:
+            if current_app.config.get('OPTION_B_DRAFT'):
+                raise ValueError('Eksperimen individual Opsi B menunggu konfirmasi dosen; gunakan profil lima kriteria lama.')
             specs = _individual_specs(spec(), profile(nim))
             codes,X=ranking_matrix(specs); by_code=dict(zip(codes,X))
             if len(set(ids))!=3 or not set(ids).issubset(by_code): raise ValueError('Pilih tiga ID nyata yang berbeda dan valid.')

@@ -6,7 +6,7 @@ import warnings
 from contextlib import closing
 from zipfile import ZipFile
 
-from flask import (Blueprint, Response, abort, flash, has_request_context, redirect,
+from flask import (Blueprint, Response, abort, current_app, flash, has_request_context, redirect,
                    render_template_string, request, url_for)
 from openpyxl import Workbook, load_workbook
 from sqlalchemy import MetaData, inspect
@@ -14,7 +14,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .security import applicant_review_enabled, roles
 from .store import (Assessment, Criterion, Student, add_records, convert, db, matrix,
-                    number, raw_text, signature, spec)
+                    raw_text, signature, spec)
 
 bp = Blueprint('intake', __name__)
 MAX_BYTES = 5 * 1024 * 1024
@@ -131,10 +131,6 @@ def _value(criterion, value, row):
         if any(r['type'] == 'range' for r in criterion['scales']):
             if not re.fullmatch(r'[+-]?[0-9]+(?:\.[0-9]+)?', text):
                 raise ValueError
-        if code == 'C3':
-            n = number(text)
-            if n < 1 or n != n.to_integral_value():
-                raise IntakeError(f'Baris {row}, C3: isi bilangan bulat minimal 1, termasuk responden.')
         convert(criterion, text)  # Tepat satu aturan aktif; tidak menggandakan tabel skala.
         return text
     except IntakeError:
@@ -143,10 +139,12 @@ def _value(criterion, value, row):
         raise IntakeError(f'Baris {row}, {code}: nilai kosong, format salah, atau tidak cocok dengan satu skala aktif.') from None
 
 
-def stage_upload(filename, data, specs):
+def stage_upload(filename, data, specs, *, scores_only=False):
     """Validasi seluruh bytes tanpa I/O basis data; hasil (nomor baris, kode, nilai mentah)."""
     specs = list(specs)
     expected = _columns(specs)
+    if scores_only:
+        expected.remove(CONSENT)
     if not data or len(data) > MAX_BYTES:
         raise IntakeError('Berkas kosong atau lebih dari 5 MiB.')
     _, dot, extension = (filename or '').lower().rpartition('.')
@@ -158,7 +156,7 @@ def stage_upload(filename, data, specs):
     with closing((_csv_rows if suffix == 'csv' else _xlsx_rows)(data)) as rows:
         header = [v.strip() if isinstance(v, str) else '' for v in next(rows, ())]
         if len(header) != len(expected) or set(header) != set(expected):
-            raise IntakeError('Header harus memuat tepat satu id_alternatif, consent, dan tiap kode kriteria aktif; tanpa kolom lain.')
+            raise IntakeError(f'Header harus memuat tepat kolom berikut: {", ".join(expected)}.')
         for n, cells in enumerate(rows, 2):
             if n > MAX_ROWS + 1:
                 raise IntakeError('Batas 10.000 baris data per berkas terlampaui.')
@@ -167,9 +165,10 @@ def stage_upload(filename, data, specs):
             if len(cells) != len(header):
                 raise IntakeError(f'Baris {n}: jumlah kolom tidak sesuai header.')
             row = dict(zip(header, cells))
-            consent = row[CONSENT]
-            if not isinstance(consent, str) or consent.strip().lower() != 'ya':
-                raise IntakeError(f'Baris {n}: persetujuan eksplisit diperlukan. Tidak ada baris disimpan.')
+            if not scores_only:
+                consent = row[CONSENT]
+                if not isinstance(consent, str) or consent.strip().lower() != 'ya':
+                    raise IntakeError(f'Baris {n}: persetujuan eksplisit diperlukan. Tidak ada baris disimpan.')
             identifier = row[ID]
             code = identifier.strip() if isinstance(identifier, str) else ''
             if not PSEUDONYM.fullmatch(code):
@@ -187,12 +186,13 @@ def stage_upload(filename, data, specs):
 # Tampilan milik blueprint ini; navigasi dan token memakai template induk aplikasi.
 _FORM = '''{% extends "base.html" %}{% block title %}Impor penilaian{% endblock %}{% block content %}
 <h1>Impor penilaian</h1>
-{% if not review %}<p>Unggah salinan berpseudonim, bukan ekspor asli formulir. Hapus nama, kontak dan kolom pendukung.</p>
+{% if not review or scores_only %}<p>Unggah salinan berpseudonim, bukan ekspor asli formulir. Hapus nama, kontak dan kolom pendukung.</p>
 <p>Header aktif: <code>{{ headers|join(',') }}</code>. Urutan kolom boleh berbeda.</p>
-<p>Gunakan ID dengan awalan 1–4 huruf kapital dan 3–12 digit. Isi <code>consent</code> dengan <strong>ya</strong>
-   hanya setelah memeriksa persetujuan asli. Satu baris tidak valid membatalkan seluruh impor.</p>{% endif %}
+{% if scores_only %}<p>Hanya untuk kandidat yang sudah lolos administrasi. Impor tidak membuat kandidat atau menimpa nilai.</p>
+{% else %}<p>Gunakan ID dengan awalan 1–4 huruf kapital dan 3–12 digit. Isi <code>consent</code> dengan <strong>ya</strong>
+   hanya setelah memeriksa persetujuan asli. Satu baris tidak valid membatalkan seluruh impor.</p>{% endif %}{% endif %}
 {% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
-{% if review %}<p class="alert alert-info">Impor yang membuat alternatif dinonaktifkan. Admin mengelola alternatif; penilai mengisi penilaian melalui menu Kelola data.</p>
+{% if review and not scores_only %}<p class="alert alert-info">Impor yang membuat alternatif dinonaktifkan. Admin mengelola alternatif; penilai mengisi penilaian melalui menu Kelola data.</p>
 {% elif config.RESEARCH_DESKTOP %}<p class="alert alert-info">Impor dinonaktifkan pada salinan penelitian. Untuk perubahan, gunakan RUN_DEMO.bat.</p>{% else %}
 <form method="post" enctype="multipart/form-data" class="panel">
   <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
@@ -207,36 +207,65 @@ _FORM = '''{% extends "base.html" %}{% block title %}Impor penilaian{% endblock 
 {% endblock %}'''
 
 
+def _insert_assessments(records, expected_signature):
+    from .accounts import _actor, account_write
+
+    with account_write():
+        if _actor().role != 'penilai':
+            abort(403)
+        require_review_store()
+        if signature() != expected_signature:
+            raise IntakeError('Parameter berubah. Muat ulang sebelum mengimpor.')
+        approved = dict(db.session.execute(db.select(Student.code, Student.id)
+                                           .where(Student.id.in_(approved_students()))).all())
+        criteria = dict(db.session.execute(db.select(Criterion.code, Criterion.id)).all())
+        for row, code, raw in records:
+            student_id = approved.get(code)
+            if student_id is None:
+                raise IntakeError(f'Baris {row}: kandidat belum lolos administrasi atau tidak terdaftar.')
+            if db.session.scalar(db.select(Assessment.id).where(Assessment.student_id == student_id).limit(1)):
+                raise IntakeError(f'Baris {row}: penilaian sudah ada. Impor tidak menimpa data.')
+            db.session.add_all(Assessment(student_id=student_id, criterion_id=criteria[key], raw_value=value)
+                               for key, value in raw.items())
+
+
 @bp.route('/import', methods=['GET', 'POST'])
 @roles('penilai')
 def import_file():
     review = applicant_review_enabled()
-    if review and request.method == 'POST':
+    scores_only = review and current_app.config.get('OPTION_B_DRAFT') is True
+    if review and not scores_only and request.method == 'POST':
         abort(403, description='Hanya admin yang dapat menambah alternatif.')
     specs = spec()
-    headers = [ID, CONSENT, *(c['code'] for c in specs)]
+    headers = [ID, *([] if scores_only else [CONSENT]), *(c['code'] for c in specs)]
+
+    def form(error=None):
+        return render_template_string(_FORM, headers=headers, review=review, scores_only=scores_only, error=error)
+
     if request.method == 'GET':
-        return render_template_string(_FORM, headers=headers, review=review)
+        return form()
     try:
         files = request.files.getlist('file')
         if set(request.files) != {'file'} or len(files) != 1 or not files[0].filename:
             raise IntakeError('Pilih satu berkas CSV atau XLSX.')
         file = files[0]
-        records = stage_upload(file.filename, file.read(MAX_BYTES + 1), specs)
-        existing = {v.casefold() for v in db.session.scalars(db.select(Student.code))}
-        for n, code, _ in records:
-            if code.casefold() in existing:
-                raise IntakeError(f'Baris {n}: ID sudah terdaftar. Impor tidak menimpa data.')
-        add_records((code, raw) for _, code, raw in records)
-        db.session.commit()
+        records = stage_upload(file.filename, file.read(MAX_BYTES + 1), specs, scores_only=scores_only)
+        if scores_only:
+            _insert_assessments(records, signature(specs))
+        else:
+            existing = {v.casefold() for v in db.session.scalars(db.select(Student.code))}
+            for n, code, _ in records:
+                if code.casefold() in existing:
+                    raise IntakeError(f'Baris {n}: ID sudah terdaftar. Impor tidak menimpa data.')
+            add_records((code, raw) for _, code, raw in records)
+            db.session.commit()
     except IntakeError as exc:
         db.session.rollback()
-        return render_template_string(_FORM, headers=headers, error=str(exc)), 422
+        return form(str(exc)), 422
     except (IntegrityError, ValueError):
         # Jangan tampilkan galat store/driver (dapat memuat kode atau parameter SQL).
         db.session.rollback()
-        return render_template_string(_FORM, headers=headers,
-            error='Data ganda atau tidak lagi cocok dengan parameter aktif. Tidak ada baris disimpan.'), 422
+        return form('Data ganda atau tidak lagi cocok dengan parameter aktif. Tidak ada baris disimpan.'), 422
     except SQLAlchemyError:
         db.session.rollback()
         abort(503, description='Impor gagal diselesaikan. Periksa basis data sebelum mencoba lagi.')

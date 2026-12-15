@@ -143,22 +143,32 @@ def freeze_run(sig, payload):
 
 
 UAS_WEIGHTS = {'C1': 20, 'C2': 30, 'C3': 20, 'C4': 15, 'C5': 15}
+OPTION_B_SEED = 'parameter-option-b-draft-v1'
 
 
-def seed_parameters(*, uas=False):
+def seed_parameters(*, uas=False, option_b=False):
     """Instal satu profil awal; profil UAS hanya untuk basis latihan baru."""
-    key = 'parameter-uas-draft-v1' if uas else 'parameter-kelompok-v1'
+    if uas and option_b:
+        raise ValueError('Pilih satu profil parameter.')
+    key = OPTION_B_SEED if option_b else ('parameter-uas-draft-v1' if uas else 'parameter-kelompok-v1')
     if db.session.get(_Seed, key) is not None:
         return
-    if uas and (db.session.scalar(db.select(_Seed.key).limit(1)) is not None or
+    if (uas or option_b) and (db.session.scalar(db.select(_Seed.key).limit(1)) is not None or
                 db.session.scalar(db.select(Criterion.id).limit(1)) is not None or
                 db.session.scalar(db.select(Student.id).limit(1)) is not None or
                 db.session.scalar(db.select(run_model().id).limit(1)) is not None):
         raise ValueError('Profil UAS memerlukan database latihan baru yang kosong.')
-    if not uas and db.session.get(_Seed, 'parameter-uas-draft-v1') is not None:
+    if not (uas or option_b) and any(db.session.get(_Seed, name) is not None
+                                   for name in ('parameter-uas-draft-v1', OPTION_B_SEED)):
         return
-    defaults = (
-        ('C1', 'IPK', 4, 'benefit', [(i + 1, _range(lo, hi, right=i == 4))
+    if option_b:
+        from ml.option_b import CATEGORY_SCORES, FEATURES, NAMES, WEIGHTS
+        defaults = tuple((code, NAMES[code], WEIGHTS[code], 'benefit',
+                          [(score, {'type': 'category', 'value': value}) for value, score in CATEGORY_SCORES[code].items()])
+                         for code in FEATURES)
+    else:
+        defaults = (
+         ('C1', 'IPK', 4, 'benefit', [(i + 1, _range(lo, hi, right=i == 4))
          for i, (lo, hi) in enumerate(zip([0, 3, 3.25, 3.5, 3.75], [3, 3.25, 3.5, 3.75, 4]))]),
         ('C2', 'Penghasilan orang tua per bulan', 3, 'cost', [(i + 1, _range(lo, hi, left=i == 0, right=hi is not None))
          for i, (lo, hi) in enumerate(zip([0, 1000000, 2000000, 3000000, 5000000], [1000000, 2000000, 3000000, 5000000, None]))]),
@@ -173,7 +183,7 @@ def seed_parameters(*, uas=False):
     )
     for code, name, weight, kind, rules in defaults:
         if Criterion.query.filter_by(code=code).first() is None:
-            db.session.add(Criterion(code=code, name=name, weight=UAS_WEIGHTS[code] if uas else weight, kind=kind,
+            db.session.add(Criterion(code=code, name=name, weight=(WEIGHTS[code] if option_b else (UAS_WEIGHTS[code] if uas else weight)), kind=kind,
                                      **{scale_relation().key: [scale_model()(score=s, rule=r) for s, r in rules]}))
     db.session.add(_Seed(key=key))
     db.session.flush()

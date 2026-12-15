@@ -16,6 +16,8 @@ def location():
 
 
 def publish(bundle, report, cohort, activate=True):
+    if current_app.config.get('OPTION_B_DRAFT') and not current_app.testing:
+        raise ValueError('Opsi B belum disahkan; model penelitian tidak boleh diterbitkan.')
     if activate and cohort != 'kelompok':
         raise ValueError('Hanya model kelompok dapat diaktifkan untuk publik.')
     if 'portable_group' in current_app.extensions:
