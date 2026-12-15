@@ -5,6 +5,7 @@ import os
 import random
 import platform
 from statistics import median
+from werkzeug.security import check_password_hash
 from importlib.metadata import version
 
 from ml.engine import rank, train
@@ -15,6 +16,7 @@ from app.store import (Assessment, Criterion, Student, User, _Seed, db, freeze_r
                        run_model, signature, spec)
 
 MARKER = 'railway-synthetic-demo-v1'
+RESET_MARKER = 'railway-operator-password-reset-v1'
 BANNER = 'DEMO AKADEMIK — DATA SINTETIS, BUKAN KEPUTUSAN PENERIMAAN RESMI.'
 
 
@@ -37,10 +39,14 @@ def initialize(app, data):
             seed_demo()
             seed_wp_and_model()
             db.session.add(_Seed(key=MARKER))
+            if os.environ.get('RAILWAY_RESET_PASSWORDS') == '1':
+                db.session.add(_Seed(key=RESET_MARKER))
             db.session.commit()
         elif not db.session.scalar(db.select(User.id).limit(1)):
             raise RuntimeError('Railway demo marker exists but accounts are missing; refusing reset.')
         else:
+            if os.environ.get('RAILWAY_RESET_PASSWORDS') == '1' and db.session.get(_Seed, RESET_MARKER) is None:
+                reset_operator_passwords()
             # Rebuild trusted inference in memory after every process restart.
             seed_wp_and_model(train_only=True)
         app.jinja_env.globals['railway_demo_banner'] = BANNER
@@ -60,6 +66,30 @@ def seed_accounts():
         for role, password in passwords.items():
             if db.session.scalar(db.select(User.id).where(User.username == role)) is None:
                 add_account(role, role, password, password)
+
+
+def reset_operator_passwords():
+    passwords = {
+        'admin': os.environ.get('ADMIN_PASSWORD'),
+        'penilai': os.environ.get('PENILAI_PASSWORD'),
+        'pimpinan': os.environ.get('PIMPINAN_PASSWORD'),
+    }
+    if any(not value or len(value) < 12 for value in passwords.values()):
+        raise RuntimeError('All deployment passwords must be distinct and at least 12 characters.')
+    if len(set(passwords.values())) != 3:
+        raise RuntimeError('Deployment passwords must be distinct.')
+    from app.security import account_hash, retire_sessions
+    users = {user.username: user for user in db.session.scalars(db.select(User).where(User.username.in_(passwords)))}
+    if set(users) != set(passwords):
+        raise RuntimeError('Required operator accounts missing; refusing password reset.')
+    for username, password in passwords.items():
+        user = users[username]
+        user.password_hash = account_hash(password, password)
+        retire_sessions(user)
+        if not check_password_hash(user.password_hash, password):
+            raise RuntimeError('Password reset verification failed.')
+    db.session.add(_Seed(key=RESET_MARKER))
+    db.session.commit()
 
 
 def seed_demo():
