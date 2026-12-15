@@ -1,0 +1,29 @@
+{
+  "name": "ruang-beasiswa-local",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Launcher Windows untuk aplikasi Flask Ruang Beasiswa",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "setup": "node scripts/npm-launcher.cjs setup",
+    "setup-accounts": "node scripts/npm-launcher.cjs setup-accounts",
+    "dev": "node scripts/npm-launcher.cjs dev",
+    "start": "node scripts/npm-launcher.cjs start",
+    "demo": "node scripts/npm-launcher.cjs demo",
+    "pretest": "node --test tests/npm-launcher.test.cjs",
+    "test": "node scripts/npm-launcher.cjs test",
+    "doctor": "node scripts/npm-launcher.cjs doctor",
+
+    "test:bootstrap": "node --test tests/npm-launcher.test.cjs tests/runtime-live.test.cjs"
+  },
+  "files": [
+    "scripts/npm-launcher.cjs",
+    "scripts/runtime-standalone.cjs",
+    "scripts/desktop_runtime.py",
+    "requirements*.lock",
+    "requirements.txt",
+    "*.bat"
+  ]
+}

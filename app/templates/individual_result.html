@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Hasil eksperimen individual{% endblock %}
+{% block content %}
+<nav aria-label="Lokasi" class="crumb"><a href="{{ url_for('.index') }}">Eksperimen individual</a> / Hasil</nav><h1>Hasil individual · {{ sheet.profile.digits }}</h1>
+<p>{{ agg.n_valid }} alternatif valid · {{ agg.n_excluded }} tidak lengkap atau di luar skala. Hanya fitur konversi C1–C5 yang digunakan.</p>
+<section class="panel mb-3"><h2>Perbandingan model</h2>
+{% if agg.status == 'selesai' %}
+<p>Latih:uji {{ agg.split }} ({{ agg.n_train }} latih, {{ agg.n_test }} uji). Median S latih: <strong>{{ '%.9f'|format(agg.threshold) }}</strong>.
+Kedua model memakai pembagian yang sama. Label 1 berarti S individual ≥ median latih; label 0 berarti di bawah median. Ini label eksperimen WP, bukan keputusan penerima beasiswa.</p>
+{% for name, m in agg.models.items() %}<h3 class="h5">{{ name }}</h3>
+<p>Akurasi {{ '%.4f'|format(m.accuracy) }} · <strong>F1 berbobot {{ '%.4f'|format(m.weighted_f1) }}</strong></p>
+<div class="table-responsive"><table class="table"><caption>Nilai per kelas dan rata-rata makro</caption><thead><tr><th>Kelas</th><th>Presisi</th><th>Recall</th><th>F1</th><th>Jumlah uji</th></tr></thead><tbody>
+{% for cls, row in m.per_class.items() %}<tr><th scope="row">{{ cls }}</th>{% for k in ('precision','recall','f1') %}<td>{{ '%.4f'|format(row[k]) }}</td>{% endfor %}<td>{{ row.support }}</td></tr>{% endfor %}
+<tr><th scope="row">Makro</th>{% for k in ('precision','recall','f1') %}<td>{{ '%.4f'|format(m.macro[k]) }}</td>{% endfor %}<td>—</td></tr></tbody></table></div>
+<table class="table" style="max-width: 28rem"><caption>Matriks konfusi: baris label WP, kolom prediksi</caption><thead><tr><th>Label WP</th><th>Prediksi 0</th><th>Prediksi 1</th></tr></thead><tbody>{% for row in m.confusion_matrix %}<tr><th scope="row">{{ loop.index0 }}</th><td>{{ row[0] }}</td><td>{{ row[1] }}</td></tr>{% endfor %}</tbody></table>
+{% endfor %}
+{% elif agg.status == 'kurang_data' %}<p>Model belum dilatih: diperlukan minimal 60 alternatif valid. Lembar tiga kasus tetap tersedia.</p>
+{% else %}<p>Evaluasi belum tersedia: variasi kelas pada bagian latih tidak cukup. Label uji tidak diubah.</p>{% endif %}
+<a href="{{ url_for('.aggregate', ident=ident) }}">Unduh ringkasan agregat (JSON, tanpa data per kasus)</a></section>
+<section class="panel"><h2>Lembar WP privat</h2><p>Berisi nilai mentah. Simpan hanya di lokasi yang berizin.</p>
+<p><a href="{{ url_for('.worksheet', ident=ident) }}">Unduh lembar privat (HTML)</a></p>
+<details><summary>Lihat hitungan tiga kasus</summary>{% include 'individual_sheet.html' %}</details></section>
+{% endblock %}

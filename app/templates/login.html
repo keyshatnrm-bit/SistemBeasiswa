@@ -1,0 +1,9 @@
+{% extends 'base.html' %}{% import 'accounts/fields.html' as f %}
+{% block title %}Masuk{% endblock %}{% block content %}
+<section class="panel narrow"><p class="eyebrow">AKSES PETUGAS</p><h1>Masuk ke dasbor</h1>
+{% if offer_setup %}<p>Belum ada admin. <a href="{{ url_for('accounts.setup') }}">Buat admin pertama</a>.</p>{% else %}<p>Gunakan akun yang diberikan administrator.</p>{% endif %}
+{% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
+<form method="post">{{ f.token() }}{{ f.username() }}{{ f.password('password', 'Kata sandi', false) }}
+<button class="btn btn-primary mt-3 w-100">Masuk</button></form>
+<p class="small-note mt-3 mb-0">Akses berbasis peran: admin, penilai, dan pimpinan. Mahasiswa tidak perlu masuk; gunakan <a href="{{ url_for('web.prediction') }}">Cek prediksi</a>.</p></section>
+<script defer src="{{ url_for('static', filename='accounts.js') }}"></script>{% endblock %}

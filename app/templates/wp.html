@@ -1,0 +1,40 @@
+{% extends 'base.html' %}{% block title %}Hasil WP{% endblock %}{% block content %}
+<div class="page-head"><div><p class="eyebrow">PENILAIAN / WEIGHTED PRODUCT</p><h1>Riwayat dan peringkat</h1>
+<p class="lead-text">Parameter, matriks skor, dan hasil disimpan bersama saat perhitungan. Arsip lama tidak mengikuti perubahan parameter.</p></div>
+{% if selected and selected.has_results %}<div class="actions no-print">
+  {% if g.user.role=='pimpinan' %}<a class="btn btn-primary" href="{{url_for('web.export_wp',ident=selected.id)}}">Unduh laporan CSV</a>{% endif %}
+  <button type="button" class="btn btn-outline-primary" data-print>Cetak laporan</button></div>{% endif %}</div>
+{% if config.RESEARCH_DESKTOP %}<p class="alert alert-info">Arsip penelitian hanya dibaca. Untuk menghitung WP kelompok dengan perubahan data, buka RUN_DEMO.bat.</p>{% endif %}
+
+<div class="split mb-3 no-print">
+{% if g.user.role=='penilai' and not config.RESEARCH_DESKTOP %}<form class="panel" method="post"><input type="hidden" name="csrf_token" value="{{csrf_token()}}"><h2 class="h5">Hitung peringkat baru</h2><label for="basis">Dasar label kelayakan</label><select id="basis" class="form-select" name="basis"><option value="median_seluruh_alternatif">Deskriptif: median S seluruh alternatif aktif</option><option value="median_model_latih">Pembanding model: median S data latih</option></select><p class="small-note mt-2 mb-0">Alternatif dengan S ≥ ambang diberi label layak (1), selain itu tidak layak (0).</p><button class="btn btn-primary mt-3">Hitung dan simpan WP</button></form>{% endif %}
+<section class="panel"><h2 class="h5">Rumus yang dipakai</h2>
+  <div class="formula">w<sub>j</sub> = ± W<sub>j</sub> / ΣW</div>
+  <div class="formula">S<sub>i</sub> = ∏<sub>j</sub> x<sub>ij</sub><sup>w<sub>j</sub></sup> &nbsp;&nbsp; V<sub>i</sub> = S<sub>i</sub> / ΣS</div>
+  <p class="small-note mb-0">Tanda negatif untuk kriteria cost. x<sub>ij</sub> adalah skor konversi 1–5.</p></section>
+</div>
+
+{% if selected %}{% set p=selected.payload %}<section class="panel mt-3"><h2>Perhitungan #{{selected.id}}</h2><p>{{ selected.created_at.strftime('%Y-%m-%d %H:%M UTC') if selected.created_at.strftime is defined else selected.created_at }} · {% if selected.signature!=current %}<span class="badge-rb badge-warn">parameter historis</span>{% else %}<span class="badge-rb badge-ok">parameter sesuai konfigurasi saat ini</span>{% endif %} · versi <code>{{selected.signature[:12]}}</code>.</p>
+{% if not selected.has_results %}<p>Arsip lama ini tidak memuat hasil WP. Tidak ada peringkat atau ekspor untuk arsip ini.</p>{% else %}
+{% set rows = p.rows %}{% set n_ok = rows|selectattr('label','equalto',1)|list|length %}{% set n_no = rows|selectattr('label','equalto',0)|list|length %}
+<div class="metrics mb-3">
+  <div class="panel"><span>Alternatif dihitung</span><strong>{{ rows|length }}</strong></div>
+  <div class="panel"><span>Layak</span><strong>{{ n_ok }}</strong></div>
+  <div class="panel"><span>Tidak layak</span><strong>{{ n_no }}</strong></div>
+  <div class="panel"><span>Ambang S</span><strong class="h4 mb-0">{{ '%.6g'|format(p.threshold) if p.threshold is not none else '—' }}</strong><small>{{ 'belum tersedia' if p.threshold is none else 'S ≥ ambang → layak' }}</small></div>
+</div>
+<p>{% if p.basis=='median_seluruh_alternatif' %}Deskriptif: median S seluruh alternatif pada arsip ini.{% else %}Label pembanding model: median S data latih, jika tersedia.{% endif %} Ambang S: {{p.threshold if p.threshold is not none else 'belum tersedia'}}. Skor S sama dengan ambang masuk kelas 1. {% if p.model_run %}Model sumber: <code>{{p.model_run[:12]}}</code>.{% endif %}</p>
+
+<details class="mb-3" open><summary>Bobot dan normalisasi</summary><div class="table-responsive"><table class="table"><thead><tr><th>Kriteria</th><th>Jenis</th><th class="num">Bobot</th><th class="num">w / Σw</th><th class="num">Eksponen bertanda</th></tr></thead><tbody>{% for s in p.specs %}<tr><th>{{s.code}} · {{s.name}}</th><td><span class="kind {{ s.kind }}">{{s.kind}}</span></td><td class="num">{{s.weight}}</td><td class="num">{{'%.6f'|format(powers[loop.index0]|abs)}}</td><td class="num">{{'%.6f'|format(powers[loop.index0])}}</td></tr>{% endfor %}</tbody>
+<tfoot><tr><th>Jumlah</th><td></td><td class="num">{{ p.specs|sum(attribute='weight') }}</td><td class="num">1.000000</td><td></td></tr></tfoot></table></div></details>
+<details class="mb-3"><summary>Matriks skor keputusan</summary>{% if p.matrix %}<div class="table-responsive scroll-box"><table class="table table-sticky"><thead><tr><th>Alternatif</th>{% for s in p.specs %}<th class="num">{{s.code}}</th>{% endfor %}</tr></thead><tbody>{% for r in p.rows %}<tr><th>{{r.code}}</th>{% for v in p.matrix[r.code] %}<td class="num">{{v}}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>{% else %}<p>Arsip lama ini tidak menyimpan matriks; nilai sekarang tidak digunakan untuk mengisinya kembali.</p>{% endif %}</details>
+
+<h3 class="mt-4">Vektor S, vektor V, dan peringkat</h3>
+{% set vmax = (rows|map(attribute='v')|max) if rows else 1 %}
+<div class="toolbar"><label class="visually-hidden" for="cari-alt">Cari alternatif</label><input id="cari-alt" class="form-control form-control-sm" type="search" placeholder="Cari kode alternatif" data-filter="#tabel-wp">
+<label class="visually-hidden" for="saring-label">Saring label</label><select id="saring-label" class="form-select form-select-sm" data-filter-label="#tabel-wp"><option value="">Semua label</option><option value="1">Layak</option><option value="0">Tidak layak</option></select>
+<span class="count" data-count-for="#tabel-wp">{{ rows|length }} baris</span></div>
+<div class="table-responsive scroll-box"><table class="table table-sticky" id="tabel-wp"><thead><tr><th>Peringkat</th><th>Alternatif</th><th class="num">S</th><th class="num">V</th><th>Proporsi V</th><th>Label WP</th></tr></thead><tbody>{% for r in rows %}<tr data-label="{{ r.label if r.label is not none else '' }}"><td>{{r.rank}}</td><th>{{r.code}}</th><td class="num">{{'%.7g'|format(r.s)}}</td><td class="num">{{'%.7g'|format(r.v)}}</td><td><span class="vbar" style="width: {{ '%.1f'|format(100 * r.v / vmax if vmax else 0) }}px" aria-hidden="true"></span></td><td>{% if r.label == 1 %}<span class="badge-rb badge-ok">Layak</span>{% elif r.label == 0 %}<span class="badge-rb badge-no">Tidak layak</span>{% else %}<span class="badge-rb badge-muted">—</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>
+<p class="small-note mt-2">ΣV = 1. Alternatif dengan S sama mendapat peringkat yang sama.</p>{% endif %}</section>
+<section class="mt-3 archive-wrap"><h2 class="h5">Arsip</h2><nav class="archive" aria-label="Arsip perhitungan">{% for r in history %}<a href="{{url_for('web.wp',run=r)}}"{% if r == selected.id %} aria-current="true"{% endif %}>#{{r}}</a>{% endfor %}</nav></section>
+{% else %}<p class="panel mt-3">Belum ada peringkat. Penilai dapat mengimpor alternatif berizin yang nilainya lengkap.</p>{% endif %}{% endblock %}

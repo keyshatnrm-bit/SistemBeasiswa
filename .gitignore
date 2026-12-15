@@ -1,0 +1,85 @@
+# Keadaan privat, terpisah dari source/artefak rilis yang ditinjau.
+/instance/
+/private/
+/research-private/
+/data/raw/
+/data/interim/
+/data/processed/
+/exports/
+/outputs/
+/backups/
+/submissions/
+/snapshots/
+/artifacts/
+/docs/04-individual/[0-9][0-9][0-9][0-9]/
+/docs/04-individual/[0-9][0-9][0-9][0-9].*
+lembar-individual*.html
+agregat-individual*.json
+
+# Abaikan penanda lama; launcher tidak memakai atau membuatnya lagi.
+/.beasiswa-install-id
+
+# Lingkungan yang dibuat di komputer pengguna.
+.venv*/
+venv/
+env/
+.python-runtime/
+.runtime/
+.local/
+node_modules/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+.github/modernize/.runtime/
+
+# Konfigurasi pribadi/kredensial. Hanya contoh root yang boleh dilacak.
+.env
+.env.*
+!/.env.example
+*.key
+*.pem
+*.pfx
+*.p12
+*.jks
+*.kdbx
+*.keystore
+individual-permission-v1
+
+# Salinan kerja, jurnal SQLite, hasil ekspor dan bahan mentah.
+*.sqlite*
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.bak
+*.dump
+*.sql.gz
+*.joblib
+*.pkl
+*.csv
+*.tsv
+*.xls
+*.xlsx
+*.xlsm
+*.ods
+*.parquet
+*.zip
+*.7z
+*.rar
+*.tar
+*.tar.gz
+*.tgz
+
+# Manifest nonrahasia (.json), kode, requirements dan lockfile tidak diabaikan.
+# Jangan membuka seluruh folder distribusi dengan negasi glob. Jika suatu rilis
+# mendapat izin, tinjau isinya dan tambahkan pengecualian per berkas persis.
+logs/
+*.log
+*.tmp
+*.part
+.DS_Store
+Thumbs.db
+~$*

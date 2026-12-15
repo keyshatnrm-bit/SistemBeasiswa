@@ -1,0 +1,27 @@
+{% extends 'base.html' %}{% import 'accounts/fields.html' as f %}
+{% set titles = {'new':'Tambah pengguna', 'edit':'Ubah pengguna', 'reset':'Reset kata sandi', 'delete':'Hapus pengguna'} %}
+{% block title %}{{ titles[action] }}{% endblock %}
+{% block content %}<section class="panel narrow"><a href="{{ url_for('manage.users') }}">Kelola pengguna</a>
+<h1>{{ titles[action] }}</h1>
+{% if error %}<p role="alert" class="alert alert-danger">{{ error }}</p>{% endif %}
+<form method="post">{{ f.token() }}
+{% if action in ('new', 'edit') %}
+  {{ f.username(request.form.get('username', target.username if target else '')) }}
+  <label class="form-label d-block">Peran
+  <select class="form-select" name="role" required>
+    {% for role in roles if not target or target.id != g.user.id or role == target.role %}
+      <option value="{{ role }}"{% if request.form.get('role', target.role if target else 'penilai') == role %} selected{% endif %}>{{ role|capitalize }}</option>
+    {% endfor %}
+  </select></label>
+  {% if not target or target.id != g.user.id %}
+    {% if action == 'edit' %}<p>Kosongkan kedua kolom kata sandi bila hanya mengubah nama pengguna atau peran.</p>{% endif %}
+    {{ f.pair(action == 'new') }}
+  {% else %}<p>Untuk mengganti kata sandi sendiri, buka Pengaturan akun.</p>{% endif %}
+{% elif action == 'reset' %}
+  <p>Buat kata sandi baru untuk <strong>{{ target.username }}</strong>. Semua sesi lama pengguna ini akan berakhir.</p>{{ f.pair() }}
+{% else %}
+  <p>Hapus akun <strong>{{ target.username }}</strong> ({{ target.role }})? Arsip eksperimen lokal milik akun ini juga akan dihapus. Unduhan di luar aplikasi tidak ikut terhapus. Tindakan ini tidak dapat dibatalkan.</p>
+{% endif %}
+<button class="btn {{ 'btn-danger' if action == 'delete' else 'btn-primary' }}">{{ 'Ya, hapus akun' if action == 'delete' else 'Simpan' }}</button>
+<a class="btn btn-outline-secondary" href="{{ url_for('manage.users') }}">Batal</a></form></section>
+<script defer src="{{ url_for('static', filename='accounts.js') }}"></script>{% endblock %}

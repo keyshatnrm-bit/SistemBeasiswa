@@ -1,0 +1,46 @@
+{% extends 'base.html' %}{% block title %}Evaluasi model{% endblock %}{% block content %}
+{% macro cm(matrix, row_label='Aktual', col_label='Prediksi') -%}
+<table class="cm" aria-label="Matriks kebingungan: baris {{ row_label|lower }}, kolom {{ col_label|lower }}"><thead><tr><th></th><th scope="col">{{ col_label }} 0</th><th scope="col">{{ col_label }} 1</th></tr></thead>
+<tbody>{% for row in matrix %}{% set i = loop.index0 %}<tr><th scope="row" class="side">{{ row_label }} {{ i }}</th>{% for v in row %}<td class="{{ 'hit' if loop.index0 == i else ('miss' if v else 'zero') }}">{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+{%- endmacro %}
+<div class="page-head"><div><p class="eyebrow">MODEL / EVALUASI KELOMPOK</p><h1>Evaluasi model</h1>
+<p class="lead-text">Data uji mengukur seberapa baik model meniru label WP, bukan peluang lolos seleksi resmi. Urutan kelas: 0 tidak layak, 1 layak.</p></div>
+{% if report %}<button type="button" class="btn btn-outline-primary no-print" data-print>Cetak evaluasi</button>{% endif %}</div>
+{% if not report %}<p role="status" class="alert alert-info">{{status}}. Tidak ada evaluasi model aktif yang dapat ditampilkan.</p>{% else %}
+
+<div class="split mb-3">
+<section class="panel"><h2>Model aktif: {{report.selected.model_name}}</h2><p>Pemilihan berdasarkan macro-F1 validasi silang dalam data latih split pertama, bukan akurasi uji. Seed: {{report.seed}}.</p>
+{% if report.selection and report.selection.cv_mean %}<div class="table-responsive"><table class="table"><caption>Rata-rata macro-F1 validasi silang{% if report.selection.folds_used %} ({{ report.selection.folds_used }} lipatan){% endif %}</caption><thead><tr><th>Model</th><th class="num">Macro-F1 CV</th></tr></thead><tbody>
+{% for name, score in report.selection.cv_mean.items() %}<tr><th scope="row">{{ name }}{% if name == report.selected.model_name %} <span class="badge-rb badge-ok">dipilih</span>{% endif %}</th><td class="num">{{ '%.4f'|format(score) }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}</section>
+<section class="panel"><h2 class="h5">Konfigurasi eksperimen</h2><dl class="facts mb-0">
+  {% if report.features %}<dt>Fitur</dt><dd>{{ report.features|join(', ') }}</dd>{% endif %}
+  <dt>Label</dt><dd>S ≥ median S data latih → 1 (layak)</dd>
+  <dt>Split</dt><dd>{% for s in report.splits %}{{(100-100*s.test_size)|round|int}}:{{(100*s.test_size)|round|int}}{% if not loop.last %} dan {% endif %}{% endfor %}</dd>
+  <dt>Seed</dt><dd>{{ report.seed }}</dd>
+  {% if report.hyperparameters %}{% for name, hp in report.hyperparameters.items() %}<dt>{{ name }}</dt><dd class="small">{% for k, v in hp.items() %}{{ k }}={{ v }}{% if not loop.last %}, {% endif %}{% endfor %}</dd>{% endfor %}{% endif %}
+</dl></section>
+</div>
+
+<section class="panel mb-3"><h2>Ringkasan perbandingan</h2>
+<div class="table-responsive"><table class="table"><thead><tr><th>Split</th><th>Model</th><th class="num">Akurasi</th><th class="num">Precision makro</th><th class="num">Recall makro</th><th class="num">F1 makro</th></tr></thead><tbody>
+{% for s in report.splits %}{% set best = s.models.values()|map(attribute='accuracy')|max %}{% for name,m in s.models.items() %}<tr><td>{{(100-100*s.test_size)|round|int}}:{{(100*s.test_size)|round|int}}</td><th scope="row">{{ name }}{% if m.accuracy == best %} <span class="badge-rb badge-ok">tertinggi</span>{% endif %}</th><td class="num">{{'%.2f'|format(100*m.accuracy)}}%</td>
+{% set pcs = m.per_class.values()|list %}{% for k in ('precision','recall','f1') %}<td class="num">{{ '%.3f'|format((pcs|sum(attribute=k)) / (pcs|length)) if pcs else '—' }}</td>{% endfor %}</tr>{% endfor %}{% endfor %}
+</tbody></table></div></section>
+
+{% for s in report.splits %}<section class="panel mb-3"><h2>Split {{(100-100*s.test_size)|round|int}}:{{(100*s.test_size)|round|int}}</h2><p>{{s.n_train}} data latih · {{s.n_test}} data uji · median S latih {{'%.7f'|format(s.threshold)}}. Support latih (0, 1): {{s.train_support|join(', ')}}.</p>
+<div class="grid-2">{% for name,m in s.models.items() %}<article class="model-card{% if name == report.selected.model_name and s.test_size == report.selected.test_size %} active{% endif %}"><h3 class="h5">{{name}}{% if name == report.selected.model_name and s.test_size == report.selected.test_size %} <span class="badge-rb badge-ok">model aktif</span>{% endif %}</h3>
+<p class="mb-2"><span class="acc">{{'%.2f'|format(100*m.accuracy)}}%</span> <span class="muted">akurasi</span></p>
+<p class="small-note mb-1">Matriks kebingungan: baris label WP aktual, kolom prediksi.</p>
+{{ cm(m.confusion_matrix) }}
+<div class="table-responsive"><table class="table"><thead><tr><th>Kelas WP</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">Support uji</th></tr></thead><tbody>{% for k,v in m.per_class.items() %}<tr><th>{{k}} · {{ 'layak' if k|string == '1' else 'tidak layak' }}</th><td class="num">{{'%.3f'|format(v.precision)}}</td><td class="num">{{'%.3f'|format(v.recall)}}</td><td class="num">{{'%.3f'|format(v.f1)}}</td><td class="num">{{v.support}}</td></tr>{% endfor %}</tbody></table></div></article>{% endfor %}</div></section>{% endfor %}
+<p class="small-note">Metrik yang tidak terdefinisi dilaporkan sebagai nol. Nilai ambang dan ukuran uji dapat berbeda antar-split. Precision/recall/F1 makro = rata-rata tak berbobot dari nilai per kelas. Sel hijau pada matriks adalah prediksi benar, sel merah prediksi salah.</p>
+
+{% if validation %}<section class="panel"><h2>Pembanding narasumber</h2>
+<p>{{validation.n}} pasangan sah dari {{validation.matched}} kecocokan. {% if validation.n < 10 %}<span class="badge-rb badge-warn">Validasi parsial: belum memenuhi minimum 10.</span>{% else %}<span class="badge-rb badge-ok">Minimum 10 data terpenuhi</span>{% endif %}</p>
+<p>WP: {{validation.wp}}/{{validation.n}} sesuai. Model tambahan: {{validation.ml}}/{{validation.n}} sesuai. Ini kesesuaian terhadap penilaian manusia, bukan akurasi uji terhadap label WP.</p>
+<div class="grid-2 mb-2">{% for key, label in [('wp','WP'),('ml','Model tambahan')] %}<article class="model-card"><h3 class="h5">{{ label }} vs narasumber</h3><p class="mb-2"><span class="acc">{{('%.2f'|format(100 * validation[key] / validation.n))|replace('.', ',')}}%</span> <span class="muted">kesesuaian</span></p>{{ cm(validation[key ~ '_matrix'], 'Manual', 'Keluaran') }}</article>{% endfor %}</div>
+<table class="table"><caption>Matriks: baris keputusan narasumber (0, 1), kolom keluaran (0, 1).</caption><thead><tr><th>Pembanding</th><th>Kesesuaian</th><th>Manual 0 → (0, 1)</th><th>Manual 1 → (0, 1)</th></tr></thead><tbody>
+{% for key, label in [('wp','WP'),('ml','Model tambahan')] %}<tr><th scope="row">{{label}}</th><td>{{('%.2f'|format(100 * validation[key] / validation.n))|replace('.', ',')}}%</td>{% for row in validation[key ~ '_matrix'] %}<td>{{row|join(', ')}}</td>{% endfor %}</tr>{% endfor %}</tbody></table>
+<p>Kasus pembanding disisihkan sebelum pelatihan tambahan ({{validation.fit}} data latih dari {{validation.pool}} alternatif tersisa). Model tambahan tidak menggantikan model kelompok.</p></section>
+{% else %}<section class="panel"><h2>Pembanding narasumber</h2><p class="mb-0">Belum ada ringkasan keputusan manual narasumber untuk model aktif ini. Ringkasan muncul setelah validasi minimal 10 data dijalankan dari skrip penelitian.</p></section>{% endif %}
+{% endif %}{% endblock %}

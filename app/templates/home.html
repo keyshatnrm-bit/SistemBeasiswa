@@ -1,0 +1,38 @@
+{% extends 'base.html' %}{% block content %}
+<section class="hero">
+  <div>
+    <div class="eyebrow">LAB SISTEM INFORMASI / BEASISWA</div>
+    <h1>Pahami penilaian<br>sebelum mendaftar.</h1>
+    <p>Kenali kriteria penelitian dan periksa prediksi dari nilai Anda. Tidak diperlukan nama, nomor mahasiswa, atau bobot.</p>
+    <div class="hero-actions"><a class="btn btn-primary btn-lg" href="{{url_for('web.prediction')}}">Buka mode prediksi</a>
+    {% if not g.user %}<a class="btn btn-ghost btn-lg" href="{{url_for('web.login')}}">Masuk petugas</a>{% else %}<a class="btn btn-ghost btn-lg" href="{{url_for('web.dashboard')}}">Ke dasbor</a>{% endif %}</div>
+  </div>
+  <ol class="flow" aria-label="Alur sistem">
+    <li><strong>Admin menetapkan kriteria</strong>Kriteria, bobot, jenis benefit/cost, dan skala konversi 1–5.</li>
+    <li><strong>Penilai mengisi alternatif</strong>Nilai mentah per kriteria, dengan ID pseudonim.</li>
+    <li><strong>WP menghitung vektor S dan V</strong>Hasil peringkat diberi label layak / tidak layak.</li>
+    <li><strong>Model belajar dari label WP</strong>Dua model dibandingkan pada split 70:30 dan 80:20.</li>
+    <li><strong>Mahasiswa cek prediksi</strong>Cukup isi nilai kriteria, tanpa bobot.</li>
+  </ol>
+</section>
+
+<div class="split mt-3">
+  <section class="panel"><p class="eyebrow">01 / METODE</p><h2>Apa yang dihitung?</h2>
+    <p>Weighted Product memberi peringkat relatif. Model klasifikasi belajar meniru label hasil WP, bukan menilai hak seseorang atas beasiswa.</p>
+    <div class="formula" aria-label="Rumus vektor S">S<sub>i</sub> = ∏<sub>j</sub> x<sub>ij</sub><sup>w<sub>j</sub></sup>,&nbsp;&nbsp; w<sub>j</sub> = W<sub>j</sub> / ΣW &nbsp;(negatif untuk cost)</div>
+    <div class="formula" aria-label="Rumus vektor V">V<sub>i</sub> = S<sub>i</sub> / Σ S<sub>i</sub></div>
+    <p class="small-note mb-0">x<sub>ij</sub> adalah skor konversi 1–5 alternatif <em>i</em> pada kriteria <em>j</em>. Peringkat diurutkan dari V terbesar.</p>
+  </section>
+  <section class="panel"><p class="eyebrow">02 / PERAN</p><h2>Siapa melakukan apa</h2>
+    <dl class="facts mb-0">
+      <dt>Admin</dt><dd>Mengelola akun, kriteria dan bobot, serta skala konversi.</dd>
+      <dt>Penilai</dt><dd>Mengelola alternatif dan penilaian, mengimpor data, menjalankan WP.</dd>
+      <dt>Pimpinan</dt><dd>Melihat peringkat, mengunduh laporan, dan membaca evaluasi model.</dd>
+      <dt>Mahasiswa</dt><dd>Memakai mode prediksi tanpa akun dan tanpa bobot.</dd>
+    </dl>
+  </section>
+</div>
+<section class="panel mt-3"><p class="eyebrow">03 / SUMBER</p><h2>Informasi beasiswa</h2>
+  <p>GenBI digunakan sebagai referensi penelitian. Jadwal, berkas resmi, dan keputusan penerimaan tetap mengikuti pengumuman penyelenggara serta fakultas.</p>
+</section>
+{% endblock %}

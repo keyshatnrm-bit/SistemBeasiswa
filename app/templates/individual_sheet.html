@@ -1,0 +1,15 @@
+{% set p = sheet.profile %}
+<p>Profil <strong>{{ p.digits }}</strong> · K = {{ p.k }} · seed = {{ p.seed }} · latih:uji = {{ p.split }}.</p>
+<p>Bobot awal: (d1+1, d2+1, d3+1, d4+1, (K mod 5)+1). K adalah dua digit terakhir; seed memakai tiga digit terakhir. Digit terakhir genap berarti 70:30, ganjil 80:20.</p>
+<div class="table-responsive"><table class="table"><caption>Eksponen = bobot dibagi jumlah bobot ({{ p.weights|sum }}), negatif untuk cost.</caption>
+<thead><tr><th>Kriteria</th><th>Jenis</th><th>Bobot awal</th><th>Bobot normalisasi</th><th>Eksponen bertanda</th></tr></thead><tbody>
+{% for c in sheet.codes %}{% set j = loop.index0 %}<tr><th scope="row">{{ c }}</th><td>{{ sheet.kinds[j] }}</td><td>{{ p.weights[j] }}</td><td>{{ '%.9f'|format(sheet.powers[j]|abs) }}</td><td>{{ '%+.9f'|format(sheet.powers[j]) }}</td></tr>{% endfor %}</tbody></table></div>
+<p>Tiga alternatif valid pertama menurut kode, bukan menurut peringkat. Nomor kasus hanya berlaku di lembar ini. Penyebut V adalah jumlah S ketiganya: <strong>{{ '%.9f'|format(sheet.sum_s) }}</strong>.</p>
+<div class="table-responsive"><table class="table"><caption>Matriks keputusan tiga kasus (skor konversi)</caption><thead><tr><th>Kasus</th>{% for c in sheet.codes %}<th>{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>{% for r in sheet.rows %}<tr><th>{{ loop.index }}</th>{% for score in r.converted %}<td>{{ score }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+{% for r in sheet.rows %}<article class="mt-3"><h3>Kasus {{ loop.index }}</h3>
+<div class="table-responsive"><table class="table"><thead><tr><th>Kriteria</th><th>Nilai mentah</th><th>Skor konversi</th><th>Substitusi</th><th>Faktor WP</th></tr></thead><tbody>
+{% for c in sheet.codes %}{% set j = loop.index0 %}<tr><th scope="row">{{ c }}</th><td>{{ r.raw[j] }}</td><td>{{ r.converted[j] }}</td><td>{{ r.converted[j] }}^({{ '%+.9f'|format(sheet.powers[j]) }})</td><td>{{ '%.9f'|format(r.factors[j]) }}</td></tr>{% endfor %}</tbody></table></div>
+<p>S = {% for factor in r.factors %}{{ '%.9f'|format(factor) }}{% if not loop.last %} × {% endif %}{% endfor %} = <strong>{{ '%.9f'|format(r.s) }}</strong><br>
+V = {{ '%.9f'|format(r.s) }} / {{ '%.9f'|format(sheet.sum_s) }} = <strong>{{ '%.9f'|format(r.v) }}</strong> · Peringkat {{ r.rank }}</p></article>{% endfor %}
+<p>Angka tampilan dibulatkan setelah perhitungan. Ini lembar program untuk pembandingan, bukan bukti hitung tangan atau UAT.</p>

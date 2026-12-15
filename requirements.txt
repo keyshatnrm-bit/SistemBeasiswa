@@ -1,0 +1,4 @@
+# Use only in a private Windows x64 CPython 3.13.15 venv.
+--only-binary=:all:
+--require-hashes
+-r requirements-win-py313.lock

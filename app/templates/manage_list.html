@@ -1,0 +1,32 @@
+{% extends 'base.html' %}
+{% block title %}{{ resource.label }}{% endblock %}
+{% block content %}
+<nav aria-label="Lokasi" class="crumb"><a href="{{ url_for('manage.index') }}">Pengelolaan data</a> / {{ resource.label }}</nav>
+<div class="page-head"><div><h1>{{ resource.label }}</h1><p class="lead-text">{{ resource.help }}</p></div>
+{% if not config.RESEARCH_DESKTOP %}<a class="btn btn-primary" href="{{ url_for('manage.' ~ key ~ '_new') }}">Tambah {{ resource.label|lower }}</a>{% endif %}</div>
+{% if config.RESEARCH_DESKTOP %}<p class="alert alert-info">Snapshot penelitian hanya dibaca. Latihan CRUD tersedia di RUN_DEMO.bat.</p>{% endif %}
+{% if rows %}
+{% set ns = namespace(total=0) %}{% if key == 'criteria' %}{% for id, cells in rows %}{% set ns.total = ns.total + (cells[2] or 0) %}{% endfor %}{% endif %}
+<section class="panel">
+<div class="toolbar"><label class="visually-hidden" for="cari-baris">Cari</label><input id="cari-baris" class="form-control form-control-sm" type="search" placeholder="Cari di tabel" data-filter="#tabel-data"><span class="count" data-count-for="#tabel-data">{{ rows|length }} baris</span></div>
+<div class="table-responsive{% if rows|length > 15 %} scroll-box{% endif %}"><table class="table align-middle table-sticky" id="tabel-data">
+  <thead><tr>{% for column in resource.columns %}<th scope="col"{% if column in ('Bobot', 'Skor', 'Skor saat ini') %} class="num"{% endif %}>{{ column }}</th>{% endfor %}{% if key == 'criteria' %}<th scope="col" class="num">w / Σw</th>{% endif %}{% if not config.RESEARCH_DESKTOP %}<th scope="col">Tindakan</th>{% endif %}</tr></thead>
+  <tbody>{% for id, cells in rows %}<tr>
+    {% for value in cells %}{% set column = resource.columns[loop.index0] %}
+      {% if column == 'Jenis' %}<td><span class="kind {{ value }}">{{ value }}</span></td>
+      {% elif column == 'Peran' %}<td><span class="badge-rb badge-muted">{{ value|capitalize }}</span></td>
+      {% elif column == 'Skor saat ini' and value is string %}<td class="num"><span class="badge-rb badge-warn">{{ value }}</span></td>
+      {% elif column in ('Bobot', 'Skor', 'Skor saat ini') %}<td class="num">{{ value }}</td>
+      {% else %}<td>{{ value }}</td>{% endif %}
+    {% endfor %}
+    {% if key == 'criteria' %}<td class="num">{{ '%.4f'|format(cells[2] / ns.total) if ns.total else '—' }}</td>{% endif %}
+    {% if not config.RESEARCH_DESKTOP %}<td class="row-actions"><a href="{{ url_for('manage.' ~ key ~ '_edit', item_id=id) }}">Ubah</a><a class="danger" href="{{ url_for('manage.' ~ key ~ '_delete', item_id=id) }}">Hapus</a></td>{% endif %}
+  </tr>{% endfor %}</tbody>
+  {% if key == 'criteria' %}<tfoot><tr><th scope="row">Jumlah</th><td></td><td class="num">{{ ns.total }}</td><td></td><td class="num">1.0000</td>{% if not config.RESEARCH_DESKTOP %}<td></td>{% endif %}</tr></tfoot>{% endif %}
+</table></div>
+{% if key == 'criteria' %}<p class="small-note mt-2 mb-0">w / Σw adalah bobot ternormalisasi. Saat WP, eksponen kriteria cost diberi tanda negatif.</p>{% endif %}
+</section>
+{% else %}
+<p role="status" class="panel">Belum ada data.{% if not config.RESEARCH_DESKTOP %} Gunakan tombol tambah di atas untuk membuat entri pertama.{% endif %}</p>
+{% endif %}
+{% endblock %}

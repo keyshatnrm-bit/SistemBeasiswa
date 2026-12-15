@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Dasbor{% endblock %}
+{% block content %}
+{% set total = counts[0][1] if counts else 0 %}
+<div class="page-head"><div><p class="eyebrow">RUANG KERJA / {{ g.user.role|upper }}</p><h1>Dasbor seleksi</h1>
+  <p class="muted">{% if g.user.role == 'admin' %}Atur akun, kriteria, bobot, dan skala sebelum penilaian dimulai.{% elif g.user.role == 'penilai' %}Lengkapi nilai alternatif, lalu hitung dan simpan peringkat WP.{% else %}Tinjau peringkat tersimpan, unduh laporan, dan baca evaluasi model.{% endif %}</p></div></div>
+
+<div class="metrics">{% for name,n in counts %}<div class="panel"><span>{{ name }}</span><strong>{{ n }}</strong></div>{% endfor %}</div>
+
+<div class="split mt-3">
+  <section class="panel"><h2>Kelengkapan data</h2>
+    <p class="mb-2">Alternatif valid: {{valid_count}} (semua nilai cocok dengan skala aktif).</p>
+    {% set pct = (100 * valid_count / total) if total else 0 %}
+    <div class="meter big" role="img" aria-label="{{ valid_count }} dari {{ total }} alternatif valid"><span style="width: {{ '%.1f'|format(pct) }}%"></span></div>
+    <div class="legend"><span><i></i>Valid {{ valid_count }}</span><span><i class="none"></i>Belum lengkap / di luar skala {{ total - valid_count if total >= valid_count else 0 }}</span></div>
+    <p class="small-note mt-2 mb-0">{% if valid_count >= 60 %}<span class="badge-rb badge-ok">Cukup untuk pelatihan</span> Minimal 60 alternatif valid terpenuhi.{% else %}<span class="badge-rb badge-warn">Belum cukup</span> Pelatihan model memerlukan minimal 60 alternatif valid; kurang {{ 60 - valid_count }}.{% endif %}</p>
+  </section>
+  <section class="panel"><h2>Status model</h2>
+    <p class="mb-2"><span class="badge-rb {{ 'badge-ok' if model == 'Siap' else 'badge-warn' }}">{{ model }}</span>{% if version %} · versi <code>{{ version[:12] }}</code>{% endif %}</p>
+    <p class="small-note">Perubahan parameter memerlukan pemeriksaan ulang sebelum model bisa digunakan.</p>
+    {% if g.user.role in ('admin','pimpinan') %}<a href="{{url_for('web.evaluation')}}">Lihat evaluasi empat eksperimen kelompok</a>{% endif %}
+  </section>
+</div>
+
+<section class="panel my-3"><h2>Alat kerja</h2><div class="grid-3 mt-2">
+  {% if g.user.role in ('admin','penilai') %}<a class="tool" href="{{ url_for('manage.index') }}"><strong>Manajemen data</strong><span>{% if g.user.role == 'admin' %}Akun, kriteria dan bobot, skala konversi.{% else %}Alternatif dan nilai penilaian.{% endif %}</span></a>{% endif %}
+  {% if g.user.role == 'admin' %}<a class="tool" href="{{ url_for('manage.users') }}"><strong>Kelola pengguna</strong><span>Tambah, ubah peran, reset kata sandi.</span></a>{% endif %}
+  {% if g.user.role == 'penilai' %}<a class="tool" href="{{ url_for('intake.import_file') }}"><strong>Impor dan unduh skor</strong><span>Unggah CSV/XLSX berpseudonim; unduh skor kriteria.</span></a>{% endif %}
+  {% if g.user.role in ('penilai','pimpinan') %}<a class="tool primary" href="{{ url_for('web.wp') }}"><strong>Riwayat dan peringkat</strong><span>Vektor S, vektor V, peringkat, dan arsip WP{% if g.user.role == 'pimpinan' %}, ekspor laporan{% endif %}.</span></a>{% endif %}
+  {% if g.user.role in ('admin','pimpinan') %}<a class="tool" href="{{ url_for('web.evaluation') }}"><strong>Evaluasi model</strong><span>Confusion matrix, akurasi, precision, recall, F1.</span></a>{% endif %}
+  {% if g.user.role in ('admin','penilai') and individual_available() %}<a class="tool" href="{{ url_for('individual.index') }}"><strong>Eksperimen Individual</strong><span>Bobot, split, dan seed dari digit NIM.</span></a>{% endif %}
+  <a class="tool" href="{{ url_for('web.prediction') }}"><strong>Mode prediksi</strong><span>Tampilan yang dipakai mahasiswa.</span></a>
+</div></section>
+
+{% if g.user.role in ('penilai', 'pimpinan') %}<section class="panel"><h2>Peringkat terakhir yang disimpan</h2>
+{% if last %}<p><a href="{{ url_for('web.wp', run=last.id) }}">Arsip #{{ last.id }}</a> · {{ last.created_at.strftime('%Y-%m-%d %H:%M UTC') }} · {% if last.signature != current %}<span class="badge-rb badge-warn">parameter historis</span>{% else %}<span class="badge-rb badge-ok">parameter sesuai konfigurasi saat ini</span>{% endif %}</p>
+{% if not last.has_results %}<p>Arsip ini tidak memuat hasil WP; distribusi tidak tersedia.</p>{% else %}
+{% set rows = last.payload.rows %}{% set n_ok = rows|selectattr('label','equalto',1)|list|length %}{% set n_no = rows|selectattr('label','equalto',0)|list|length %}{% set n_none = rows|selectattr('label','none')|list|length %}
+<div class="meter big" role="img" aria-label="Distribusi label"><span style="width: {{ '%.2f'|format(100*n_ok/(rows|length)) if rows else 0 }}%"></span><span class="no" style="width: {{ '%.2f'|format(100*n_no/(rows|length)) if rows else 0 }}%"></span></div>
+<p class="legend mb-3">Distribusi label arsip: <span><i></i>Layak {{n_ok}}</span><span><i class="no"></i>Tidak layak {{n_no}}</span><span><i class="none"></i>Belum berlabel: {{n_none}}</span></p>
+<div class="table-responsive"><table class="table"><caption>Lima peringkat teratas</caption><thead><tr><th>Peringkat</th><th>Alternatif</th><th class="num">V</th><th>Label WP</th></tr></thead><tbody>
+{% for row in rows[:5] %}<tr><td>{{ row.rank }}</td><th scope="row">{{ row.code }}</th><td class="num">{{ '%.5f'|format(row.v) }}</td><td>{% if row.label == 1 %}<span class="badge-rb badge-ok">Layak</span>{% elif row.label == 0 %}<span class="badge-rb badge-no">Tidak layak</span>{% else %}<span class="badge-rb badge-muted">—</span>{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+<a href="{{ url_for('web.wp', run=last.id) }}">Buka peringkat lengkap</a>{% endif %}
+{% else %}<p>Belum ada perhitungan yang disimpan.{% if g.user.role == 'penilai' %} Lengkapi penilaian, lalu buka <a href="{{ url_for('web.wp') }}">Hasil WP</a> untuk menghitung.{% endif %}</p>{% endif %}</section>{% endif %}
+{% endblock %}

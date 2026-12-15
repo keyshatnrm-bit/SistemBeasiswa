@@ -1,0 +1,11 @@
+{% extends 'base.html' %}{% block title %}Kelola pengguna{% endblock %}
+{% block content %}<nav aria-label="Lokasi" class="crumb"><a href="{{ url_for('manage.index') }}">Pengelolaan data</a> / Kelola pengguna</nav>
+<div class="page-head"><div><h1>Kelola pengguna</h1>
+<p class="lead-text">Gunakan satu akun untuk setiap petugas. Kata sandi tidak ditampilkan.</p></div>
+<a class="btn btn-primary" href="{{ url_for('manage.users_new') }}">Tambah pengguna</a></div>
+<section class="panel"><p class="small-note">Admin: kriteria, skala, akun · Penilai: alternatif, penilaian, WP · Pimpinan: laporan dan evaluasi.</p>
+<div class="table-responsive"><table class="table align-middle"><thead><tr><th scope="col">Nama pengguna</th><th scope="col">Peran</th><th scope="col">Tindakan</th></tr></thead>
+<tbody>{% for id, username, role in users %}<tr><th scope="row">{{ username }}</th><td><span class="badge-rb badge-muted">{{ role|capitalize }}</span></td><td class="row-actions">
+<a href="{{ url_for('manage.users_edit', item_id=id) }}">Ubah</a>
+{% if id != g.user.id %} · <a href="{{ url_for('manage.users_reset', item_id=id) }}">Reset kata sandi</a> · <a class="danger" href="{{ url_for('manage.users_delete', item_id=id) }}">Hapus</a>{% else %} · <a href="{{ url_for('accounts.profile') }}">Pengaturan akun</a>{% endif %}
+</td></tr>{% endfor %}</tbody></table></div></section>{% endblock %}

@@ -1,0 +1,16 @@
+{% macro username(value='') -%}
+<label class="form-label d-block">Nama pengguna
+  <input class="form-control" name="username" autocomplete="username" maxlength="64" pattern="{{ username_pattern }}" value="{{ value }}" required>
+</label>
+{%- endmacro %}
+{% macro password(name, label, new=true, required=true) -%}
+<div class="mb-3"><label class="form-label" for="{{ name }}">{{ label }}</label><div class="input-group">
+<input class="form-control" id="{{ name }}" name="{{ name }}" type="password" autocomplete="{{ 'new-password' if new else 'current-password' }}" maxlength="{{ max_password }}"{% if new %} minlength="{{ password_min() }}"{% endif %}{% if required %} required{% endif %}>
+<button type="button" class="btn btn-outline-secondary" data-account-toggle="{{ name }}" aria-controls="{{ name }}" aria-pressed="false" hidden>Tampilkan</button></div></div>
+{%- endmacro %}
+{% macro pair(required=true) %}
+<p id="password-help">Gunakan {{ password_min() }}–{{ max_password }} karakter. Kata sandi tidak boleh hanya berisi spasi.</p>
+{{ password('password', 'Kata sandi baru', required=required) }}
+{{ password('confirm_password', 'Konfirmasi kata sandi baru', required=required) }}
+{% endmacro %}
+{% macro token() %}<input type="hidden" name="csrf_token" value="{{ csrf_token() }}">{% endmacro %}

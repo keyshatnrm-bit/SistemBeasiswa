@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Eksperimen individual{% endblock %}
+{% block content %}
+<div class="page-head"><div><p class="eyebrow">LABORATORIUM WP</p><h1>Eksperimen individual</h1>
+<p>Gunakan empat digit terakhir NIM untuk menghitung bobot sendiri. Hasil ini terpisah dari peringkat dan model kelompok.</p></div></div>
+<div class="row g-3">
+<section class="col-md-6"><div class="panel h-100"><h2>Eksperimen baru</h2>
+<form method="post" action="{{ url_for('.index') }}"><input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+<label for="digits">Empat digit terakhir NIM</label>
+<input id="digits" class="form-control" type="text" name="digits" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" required autocomplete="off" aria-describedby="digit-help">
+<p class="small-note mt-2 mb-2">Bobot = (d1+1, d2+1, d3+1, d4+1, (K mod 5)+1); random_state = tiga digit terakhir; d4 genap → 70:30, ganjil → 80:20.</p>
+<p id="digit-help" class="form-text">Masukkan angka 0–9 saja. Pertahankan nol di depan; jangan masukkan NIM lengkap.</p>
+<button class="btn btn-primary" type="submit">Jalankan eksperimen</button></form>
+<p class="mt-3 mb-0">Tiga alternatif valid pertama menurut urutan kode menjadi bahan cek WP. Kedua model memerlukan sedikitnya 60 alternatif valid dan variasi kelas latih.</p></div></section>
+<section class="col-md-6"><div class="panel h-100"><h2>Riwayat akun</h2>
+<p>Semua orang yang memakai akun bersama dapat melihat dan mengunduh hasil akun tersebut. Gunakan akun terpisah untuk riwayat pribadi.</p>
+{% if history %}<ol>{% for id, time in history %}<li><a href="{{ url_for('.result', ident=id) }}">Hasil {{ loop.revindex }} · {{ time[:19]|replace('T', ' ') }} UTC</a></li>{% endfor %}</ol>
+{% else %}<p>Belum ada hasil untuk akun ini.</p>{% endif %}
+<p class="small">Setelah kata sandi direset atau aplikasi dimulai ulang, masuk kembali dengan akun yang sama untuk membuka riwayat. Akun baru tidak mewarisi hasil akun yang dihapus, meskipun namanya sama.</p></div></section>
+</div>{% endblock %}
