@@ -22,7 +22,7 @@ Aplikasi Flask untuk mempelajari seleksi penerima beasiswa dengan **Weighted Pro
 
 4. Browser akan terbuka pada halaman login. Jika tidak, salin URL `http://127.0.0.1:...` dari terminal. Port bisa berubah saat aplikasi dijalankan ulang. Biarkan terminal terbuka; tekan **Ctrl+C** untuk berhenti.
 
-Setup menyiapkan CPython **3.13.15 x64** dan dependensi terverifikasi dari [`requirements-win-py313.lock`](requirements-win-py313.lock). Jika unduhan terputus, ulangi `npm run setup`; paket yang sudah lolos pemeriksaan dipakai lagi.
+Setup menyiapkan CPython **3.13.15 x64** dan dependensi terverifikasi dari [`requirements-win-py313.lock`](requirements-win-py313.lock). Jalankan `npm run setup` dari folder proyek yang berisi `package.json`. Jika unduhan terputus, ulangi perintah itu; paket yang sudah lolos pemeriksaan dipakai lagi.
 
 ## Pilih mode
 
