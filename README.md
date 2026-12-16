@@ -31,7 +31,7 @@ Setup menyiapkan CPython **3.13.15 x64** dan dependensi terverifikasi dari [`req
 | `npm run demo` | Latihan dan uji coba. Cocok untuk clone baru. | 64 alternatif sintetis, 5 kriteria, dan 320 penilaian pada pemasangan awal. Dibuat otomatis. |
 | `npm run dev` atau `npm start` | Penelitian. | Snapshot lokal yang lengkap atau folder `research-private` dari pengelola. Tidak disertakan di GitHub. |
 
-Untuk mode penelitian pada clone ini, anggota berizin perlu menaruh folder `research-private` yang lengkap di samping `package.json`, lalu menjalankan `npm run dev`. Launcher tidak beralih ke demo jika paket hilang atau tidak cocok. Gunakan demo untuk latihan mengubah data dan menghitung ulang WP. Mode penelitian memakai salinan kerja terpisah dan tidak mengubah snapshot sumber.
+Untuk mode penelitian pada clone ini, anggota berizin perlu menaruh folder `research-private` yang lengkap di samping `package.json`, lalu menjalankan `npm run doctor` untuk memeriksa kesiapan sebelum membuka mode dengan `npm run dev`. Launcher tidak beralih ke demo jika paket hilang atau tidak cocok. Gunakan demo untuk latihan mengubah data dan menghitung ulang WP. Mode penelitian memakai salinan kerja terpisah dan tidak mengubah snapshot sumber.
 
 ## Akun dan fitur
 
