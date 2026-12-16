@@ -64,7 +64,7 @@ npm run doctor
 npm test
 ```
 
-`doctor` memeriksa runtime, dependensi, dan kesiapan data tanpa memasang paket. `npm test` menjalankan tes Node.js dan Python; beri waktu beberapa menit. Tes MySQL memerlukan server uji terpisah dan dilewati pada konfigurasi default.
+`doctor` memeriksa runtime, dependensi, dan kesiapan data tanpa memasang paket. Jalankan `npm test` dari folder proyek yang sama; perintah ini menjalankan tes Node.js dan Python, jadi beri waktu beberapa menit. Tes MySQL memerlukan server uji terpisah dan dilewati pada konfigurasi default.
 
 | Masalah | Langkah berikutnya |
 |---|---|
