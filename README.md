@@ -77,4 +77,4 @@ npm test
 
 ## Penyimpanan dan privasi
 
-Aplikasi mengikat server ke `127.0.0.1` dan menyimpan database kerja serta runtime di profil pengguna Windows (`%LOCALAPPDATA%\BeasiswaDesktop`). Jangan mengekspos launcher lewat LAN, proxy, atau tunnel. Repo publik ini tidak memuat data responden, model penelitian, database kerja, kredensial asli, atau riwayat repo privat. Jangan commit `research-private/`, `.env`, cadangan, atau hasil ekspor pribadi.
+Aplikasi mengikat server ke `127.0.0.1` dan menyimpan database kerja serta runtime di profil pengguna Windows (`%LOCALAPPDATA%\BeasiswaDesktop`). Untuk akses lokal saja, jangan mengekspos launcher lewat LAN, proxy, atau tunnel. Repo publik ini tidak memuat data responden, model penelitian, database kerja, kredensial asli, atau riwayat repo privat. Jangan commit `research-private/`, `.env`, cadangan, atau hasil ekspor pribadi.
